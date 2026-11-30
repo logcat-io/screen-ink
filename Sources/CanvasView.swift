@@ -1,0 +1,498 @@
+import AppKit
+
+@MainActor
+protocol CanvasHost: AnyObject {
+    func exitDrawing()
+    func canvasWantsKey(_ canvas: CanvasView)
+}
+
+/// 화면 하나를 덮는 투명 캔버스. 그림·입력·실행 취소·내보내기를 맡는다.
+final class CanvasView: NSView, NSTextFieldDelegate {
+    weak var host: CanvasHost?
+
+    private(set) var items: [Item] = []
+    private var undoStack: [[Item]] = []
+    private var redoStack: [[Item]] = []
+
+    private var current: Item?
+    private var dragStart: CGPoint = .zero
+    private var lastDrag: CGPoint = .zero
+    private var handIndex: Int?
+    private var erasing = false
+    private var erasedThisGesture = false
+    private var penEraserEnd = false
+    private var shiftTap = false
+    private var exporting = false
+    private var editor: NSTextField?
+
+    /// 창 좌표의 마우스 위치. 이 화면 밖이면 nil. AppController의 타이머가 갱신한다.
+    var mouse: CGPoint? {
+        didSet { if mouse != oldValue, needsPointerRedraw { needsDisplay = true } }
+    }
+
+    /// 입력을 받는 상태(그리기 모드 또는 고스트 모드에서 fn을 누른 동안).
+    var drawingActive = false {
+        didSet {
+            guard drawingActive != oldValue else { return }
+            window?.invalidateCursorRects(for: self)
+            needsDisplay = true
+        }
+    }
+
+    private var settings: Settings { .shared }
+
+    private var needsPointerRedraw: Bool {
+        settings.halo || settings.flashlight || (drawingActive && settings.tool == .eraser)
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        autoresizingMask = [.width, .height]
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: Settings.didChange, object: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    @objc private func settingsChanged() {
+        if editor != nil, settings.tool != .text { commitText() }
+        needsDisplay = true
+        window?.invalidateCursorRects(for: self)
+    }
+
+    override var isFlipped: Bool { false }
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func resetCursorRects() {
+        guard drawingActive else { return }
+        switch settings.tool {
+        case .text: addCursorRect(bounds, cursor: .iBeam)
+        case .hand: addCursorRect(bounds, cursor: .openHand)
+        default: addCursorRect(bounds, cursor: .crosshair)
+        }
+    }
+
+    // MARK: - 그리기
+
+    override func draw(_ dirtyRect: NSRect) {
+        if !exporting {
+            // 알파가 0인 픽셀은 클릭이 아래 창으로 빠지므로, 보이지 않을 만큼만 칠해 입력을 받는다.
+            NSColor(white: 0, alpha: 0.004).setFill()
+            bounds.fill()
+        }
+        if settings.whiteboard {
+            NSColor.white.setFill()
+            bounds.fill()
+        }
+        for item in items { item.draw() }
+        current?.draw()
+        guard !exporting else { return }
+        drawPointerDecorations()
+    }
+
+    private func drawPointerDecorations() {
+        guard let m = mouse else {
+            if settings.flashlight {
+                NSColor(white: 0, alpha: 0.65).setFill()
+                bounds.fill(using: .sourceOver)
+            }
+            return
+        }
+        if drawingActive, settings.tool == .eraser {
+            let r = settings.eraserRadius
+            let circle = NSBezierPath(ovalIn: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2))
+            NSColor(white: 1, alpha: 0.25).setFill()
+            circle.fill()
+            NSColor.gray.setStroke()
+            circle.lineWidth = 1
+            circle.stroke()
+        }
+        if settings.halo {
+            let r: CGFloat = 28
+            NSColor.systemYellow.withAlphaComponent(0.35).setFill()
+            NSBezierPath(ovalIn: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2)).fill()
+        }
+        if settings.flashlight {
+            let r = settings.flashlightRadius
+            let shade = NSBezierPath(rect: bounds)
+            shade.appendOval(in: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2))
+            shade.windingRule = .evenOdd
+            NSColor(white: 0, alpha: 0.65).setFill()
+            shade.fill()
+        }
+    }
+
+    // MARK: - 마우스·펜
+
+    private func pressure(_ event: NSEvent) -> CGFloat {
+        event.subtype == .tabletPoint ? max(0.05, CGFloat(event.pressure)) : 1
+    }
+
+    override func tabletProximity(with event: NSEvent) {
+        penEraserEnd = event.isEnteringProximity && event.pointingDeviceType == .eraser
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        shiftTap = false
+        if window?.isKeyWindow == false { host?.canvasWantsKey(self) }
+        if editor != nil {
+            commitText()
+            return
+        }
+        let p = convert(event.locationInWindow, from: nil)
+        let mods = event.modifierFlags
+        if settings.tool == .eraser || penEraserEnd || (mods.contains(.control) && mods.contains(.option)) {
+            erasing = true
+            erasedThisGesture = false
+            erase(at: p)
+            return
+        }
+        dragStart = p
+        lastDrag = p
+        switch settings.tool {
+        case .pen:
+            current = Item(shape: .stroke(points: [p], pressures: [pressure(event)], arrow: false),
+                           color: settings.color, width: settings.width)
+        case .line, .arrow, .rect, .ellipse:
+            current = shapeItem(from: p, to: p, constrain: false)
+        case .text:
+            beginText(at: p)
+        case .hand:
+            handIndex = items.lastIndex { $0.hit(p, tolerance: 6) }
+            if handIndex != nil {
+                pushUndo()
+                NSCursor.closedHand.set()
+            }
+        case .eraser:
+            break
+        }
+        needsDisplay = true
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        mouse = p
+        if erasing {
+            erase(at: p)
+            return
+        }
+        switch settings.tool {
+        case .pen:
+            guard var item = current, case let .stroke(points, pressures, _) = item.shape else { return }
+            if let last = points.last, hypot(last.x - p.x, last.y - p.y) < 0.8 { return }
+            item.shape = .stroke(points: points + [p], pressures: pressures + [pressure(event)], arrow: false)
+            current = item
+        case .line, .arrow, .rect, .ellipse:
+            current = shapeItem(from: dragStart, to: p, constrain: event.modifierFlags.contains(.shift))
+        case .hand:
+            guard let i = handIndex else { return }
+            items[i].offset(dx: p.x - lastDrag.x, dy: p.y - lastDrag.y)
+            lastDrag = p
+        default:
+            return
+        }
+        needsDisplay = true
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer {
+            current = nil
+            handIndex = nil
+            erasing = false
+            needsDisplay = true
+        }
+        if erasing { return }
+        guard var item = current else { return }
+        switch item.shape {
+        case let .stroke(points, pressures, _):
+            // ⌥를 누른 채 펜을 떼면 끝에 화살촉을 붙인다(Quick Arrow).
+            item.shape = .stroke(points: points, pressures: pressures,
+                                 arrow: event.modifierFlags.contains(.option) && points.count > 1)
+        case let .line(a, b, _):
+            if hypot(b.x - a.x, b.y - a.y) < 3 { return }
+        case let .rect(r), let .ellipse(r):
+            if r.width < 3, r.height < 3 { return }
+        default:
+            break
+        }
+        pushUndo()
+        items.append(item)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        let step = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.1 : 1)
+        guard step != 0 else { return }
+        if settings.flashlight {
+            settings.flashlightRadius = (settings.flashlightRadius + step * 4).clamped(30, 800)
+        } else if settings.tool == .eraser {
+            settings.eraserRadius = (settings.eraserRadius + step).clamped(4, 150)
+        } else {
+            settings.width = (settings.width + step * 0.5).clamped(1, 40)
+        }
+    }
+
+    private func shapeItem(from a: CGPoint, to target: CGPoint, constrain: Bool) -> Item {
+        var b = target
+        let tool = settings.tool
+        if constrain {
+            if tool == .line || tool == .arrow {
+                let step: CGFloat = .pi / 4
+                let angle = (atan2(b.y - a.y, b.x - a.x) / step).rounded() * step
+                let length = hypot(b.x - a.x, b.y - a.y)
+                b = CGPoint(x: a.x + length * cos(angle), y: a.y + length * sin(angle))
+            } else {
+                let side = max(abs(b.x - a.x), abs(b.y - a.y))
+                b = CGPoint(x: a.x + (b.x >= a.x ? side : -side), y: a.y + (b.y >= a.y ? side : -side))
+            }
+        }
+        let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+        let shape: Item.Shape
+        switch tool {
+        case .line: shape = .line(from: a, to: b, arrow: false)
+        case .arrow: shape = .line(from: a, to: b, arrow: true)
+        case .rect: shape = .rect(rect)
+        default: shape = .ellipse(rect)
+        }
+        return Item(shape: shape, color: settings.color, width: settings.width)
+    }
+
+    private func erase(at p: CGPoint) {
+        let kept = items.filter { !$0.hit(p, tolerance: settings.eraserRadius) }
+        guard kept.count != items.count else { return }
+        if !erasedThisGesture {
+            pushUndo()
+            erasedThisGesture = true
+        }
+        items = kept
+        needsDisplay = true
+    }
+
+    // MARK: - 키보드
+
+    private static let digitKeys: [UInt16: Int] = [
+        18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9, 29: 0,
+    ]
+
+    override func keyDown(with event: NSEvent) {
+        shiftTap = false
+        let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        let code = event.keyCode
+
+        if code == 53 { // Esc
+            host?.exitDrawing()
+            return
+        }
+        if mods.contains(.command) {
+            switch code {
+            case 6: mods.contains(.shift) ? redo() : undo()  // Z
+            case 16: redo()                                  // Y
+            case 13: settings.whiteboard.toggle()            // W
+            case 8: copy(nil)                                // C
+            case 1: saveSnapshot()                           // S
+            case 51: clearAll()                              // Delete
+            default: break
+            }
+            return
+        }
+        if mods == .control, let n = CanvasView.digitKeys[code] {
+            addBadge(n == 0 ? 10 : n)
+            return
+        }
+        guard mods.isEmpty else { return }
+        if let n = CanvasView.digitKeys[code], (1...Settings.palette.count).contains(n) {
+            settings.colorIndex = n - 1
+            return
+        }
+        if let tool = Tool.allCases.first(where: { $0.keyCode == code }) {
+            settings.tool = tool
+            return
+        }
+        switch code {
+        case 3: settings.flashlight.toggle()                            // F
+        case 33: settings.width = (settings.width - 1).clamped(1, 40)   // [
+        case 30: settings.width = (settings.width + 1).clamped(1, 40)   // ]
+        default: break
+        }
+    }
+
+    /// Shift만 눌렀다 떼면 손전등을 켜고 끈다. 중간에 다른 키·클릭이 끼면 취소한다.
+    override func flagsChanged(with event: NSEvent) {
+        let mods = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
+        if mods == .shift {
+            shiftTap = true
+        } else if mods.isEmpty, shiftTap {
+            shiftTap = false
+            settings.flashlight.toggle()
+        } else {
+            shiftTap = false
+        }
+    }
+
+    private func addBadge(_ number: Int) {
+        let center = mouse ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        pushUndo()
+        items.append(Item(shape: .badge(number, center: center), color: settings.color, width: settings.width))
+        needsDisplay = true
+    }
+
+    // MARK: - 실행 취소
+
+    private func pushUndo() {
+        undoStack.append(items)
+        if undoStack.count > 200 { undoStack.removeFirst() }
+        redoStack.removeAll()
+    }
+
+    func undo() {
+        commitText()
+        guard let previous = undoStack.popLast() else { return NSSound.beep() }
+        redoStack.append(items)
+        items = previous
+        needsDisplay = true
+    }
+
+    func redo() {
+        guard let next = redoStack.popLast() else { return NSSound.beep() }
+        undoStack.append(items)
+        items = next
+        needsDisplay = true
+    }
+
+    func clearAll() {
+        commitText()
+        guard !items.isEmpty else { return }
+        pushUndo()
+        items.removeAll()
+        needsDisplay = true
+    }
+
+    // MARK: - 텍스트
+
+    static func fontSize(for width: CGFloat) -> CGFloat { 14 + width * 2.5 }
+
+    private func beginText(at p: CGPoint) {
+        let size = CanvasView.fontSize(for: settings.width)
+        let height = ceil(size * 1.35)
+        let field = NSTextField(frame: CGRect(x: p.x, y: p.y - height / 2,
+                                              width: max(120, bounds.maxX - p.x - 8), height: height))
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = NSFont.systemFont(ofSize: size, weight: .semibold)
+        field.textColor = settings.color
+        field.cell?.usesSingleLineMode = true
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        field.delegate = self
+        addSubview(field)
+        window?.makeFirstResponder(field)
+        editor = field
+    }
+
+    func commitText() {
+        guard let field = editor else { return }
+        editor = nil
+        let string = field.stringValue
+        let size = field.font?.pointSize ?? CanvasView.fontSize(for: settings.width)
+        let color = field.textColor ?? settings.color
+        let frame = field.frame
+        field.removeFromSuperview()
+        window?.makeFirstResponder(self)
+        guard !string.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let lineHeight = NSAttributedString(string: string, attributes: Item.textAttributes(size: size, color: color)).size().height
+        pushUndo()
+        items.append(Item(shape: .text(string, origin: CGPoint(x: frame.minX + 2, y: frame.maxY - lineHeight), size: size),
+                          color: color, width: settings.width))
+        needsDisplay = true
+    }
+
+    private func cancelText() {
+        editor?.removeFromSuperview()
+        editor = nil
+        window?.makeFirstResponder(self)
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        if selector == #selector(NSResponder.insertNewline(_:)) {
+            commitText()
+            return true
+        }
+        if selector == #selector(NSResponder.cancelOperation(_:)) {
+            cancelText()
+            return true
+        }
+        return false
+    }
+
+    func controlTextDidEndEditing(_ notification: Notification) { commitText() }
+
+    // MARK: - 내보내기
+
+    /// 그림만(화이트보드가 켜져 있으면 배경 포함) 투명 PNG로 렌더링한다. 화면 녹화 권한이 필요 없다.
+    private func render() -> (image: NSImage, png: Data)? {
+        commitText()
+        guard let rep = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
+        exporting = true
+        cacheDisplay(in: bounds, to: rep)
+        exporting = false
+        guard let png = rep.representation(using: .png, properties: [:]) else { return nil }
+        let image = NSImage(size: bounds.size)
+        image.addRepresentation(rep)
+        return (image, png)
+    }
+
+    @objc func copy(_ sender: Any?) {
+        guard !items.isEmpty, let result = render() else { return NSSound.beep() }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([result.image])
+        NSSound(named: "Tink")?.play()
+    }
+
+    @discardableResult
+    func saveSnapshot() -> URL? {
+        guard !items.isEmpty, let result = render() else {
+            NSSound.beep()
+            return nil
+        }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
+        var url = desktop.appendingPathComponent("ScreenInk \(formatter.string(from: Date())).png")
+        var suffix = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = desktop.appendingPathComponent("ScreenInk \(formatter.string(from: Date())) \(suffix).png")
+            suffix += 1
+        }
+        do {
+            try result.png.write(to: url)
+            NSSound(named: "Pop")?.play()
+            return url
+        } catch {
+            NSLog("ScreenInk: snapshot save failed: %@", error.localizedDescription)
+            NSSound.beep()
+            return nil
+        }
+    }
+
+    // MARK: - 테스트용
+
+    func loadDemo() {
+        let w = bounds.width, h = bounds.height
+        var wave: [CGPoint] = []
+        for i in 0...120 {
+            let x = w * 0.15 + CGFloat(i) * 3
+            wave.append(CGPoint(x: x, y: h * 0.7 + sin(CGFloat(i) / 10) * 30))
+        }
+        items = [
+            Item(shape: .stroke(points: wave, pressures: Array(repeating: 1, count: wave.count), arrow: true),
+                 color: Settings.palette[0], width: 5),
+            Item(shape: .line(from: CGPoint(x: w * 0.2, y: h * 0.45), to: CGPoint(x: w * 0.4, y: h * 0.55), arrow: true),
+                 color: Settings.palette[4], width: 4),
+            Item(shape: .rect(CGRect(x: w * 0.45, y: h * 0.4, width: 220, height: 140)), color: Settings.palette[3], width: 4),
+            Item(shape: .ellipse(CGRect(x: w * 0.65, y: h * 0.4, width: 200, height: 140)), color: Settings.palette[2], width: 4),
+            Item(shape: .text("ScreenInk 테스트", origin: CGPoint(x: w * 0.2, y: h * 0.3), size: 32), color: Settings.palette[5], width: 4),
+            Item(shape: .badge(1, center: CGPoint(x: w * 0.47, y: h * 0.62)), color: Settings.palette[1], width: 4),
+        ]
+        needsDisplay = true
+    }
+}
