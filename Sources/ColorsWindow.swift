@@ -21,7 +21,7 @@ final class ColorEditor: NSObject {
         panel.setTarget(self)
         panel.setAction(#selector(colorChanged(_:)))
         // 그리기 중이면 오버레이(메뉴 막대보다 위) 아래로 깔리지 않게 그 위로 올린다.
-        panel.level = NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 2)
+        panel.level = NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 3)
         panel.collectionBehavior.insert(.canJoinAllSpaces)
         panel.orderFrontRegardless()
         Settings.shared.colorIndex = slot

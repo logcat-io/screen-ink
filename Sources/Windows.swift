@@ -88,6 +88,8 @@ final class ToolPanelView: NSView {
     private static let panelWidth: CGFloat = 52
     private weak var controller: AppController?
     private var cells: [Cell] = []
+    /// 묶음 사이 구분선의 y.
+    private var dividers: [CGFloat] = []
 
     init(controller: AppController) {
         self.controller = controller
@@ -109,6 +111,11 @@ final class ToolPanelView: NSView {
         let inner = ToolPanelView.panelWidth - 12
         var y: CGFloat = 18
 
+        func divider() {
+            dividers.append(y + 6)
+            y += 12
+        }
+
         func add(_ height: CGFloat, draw: @escaping (CGRect) -> Void, action: @escaping () -> Void) {
             cells.append(Cell(rect: CGRect(x: 6, y: y, width: inner, height: height), draw: draw, action: action))
             y += height
@@ -120,7 +127,7 @@ final class ToolPanelView: NSView {
         }
         add(32, draw: { [unowned self] r in self.symbol("flashlight.on.fill", in: r, selected: s.flashlight) },
             action: { s.flashlight.toggle() })
-        y += 6
+        divider()
 
         let half = inner / 2
         for row in 0..<((Settings.slotCount + 1) / 2) {
@@ -136,7 +143,7 @@ final class ToolPanelView: NSView {
         }
         add(28, draw: { [unowned self] r in self.symbol("paintpalette", in: r, selected: false, size: 14) },
             action: { ColorEditor.shared.edit(slot: s.colorIndex) })
-        y += 6
+        divider()
 
         add(28, draw: { r in
             let d = min(s.width, 24)
@@ -149,7 +156,8 @@ final class ToolPanelView: NSView {
         cells.append(Cell(rect: CGRect(x: 6 + half, y: y, width: half, height: 22),
                           draw: { [unowned self] r in self.symbol("plus", in: r, selected: false, size: 10) },
                           action: { s.width = (s.width + 1).clamped(1, 40) }))
-        y += 22 + 6
+        y += 22
+        divider()
 
         add(32, draw: { [unowned self] r in self.symbol("rectangle.inset.filled", in: r, selected: s.whiteboard) },
             action: { s.whiteboard.toggle() })
@@ -157,6 +165,9 @@ final class ToolPanelView: NSView {
             action: { [weak self] in self?.controller?.undoActive() })
         add(32, draw: { [unowned self] r in self.symbol("trash", in: r, selected: false) },
             action: { [weak self] in self?.controller?.clearActive() })
+        divider()
+        add(32, draw: { [unowned self] r in self.symbol("gearshape", in: r, selected: false) },
+            action: { [weak self] in self?.controller?.toggleSettingsFromPanel() })
         add(32, draw: { [unowned self] r in self.symbol("xmark.circle", in: r, selected: false) },
             action: { [weak self] in self?.controller?.exitDrawing() })
         return y + 6
@@ -172,6 +183,9 @@ final class ToolPanelView: NSView {
 
         NSColor(white: 1, alpha: 0.35).setFill()
         NSBezierPath(roundedRect: CGRect(x: bounds.midX - 10, y: 7, width: 20, height: 4), xRadius: 2, yRadius: 2).fill()
+
+        NSColor(white: 1, alpha: 0.12).setFill()
+        for y in dividers { CGRect(x: 12, y: y - 0.5, width: bounds.width - 24, height: 1).fill() }
 
         for cell in cells { cell.draw(cell.rect) }
     }
@@ -212,8 +226,13 @@ final class ToolPanelView: NSView {
         }
     }
 
+    /// 색 칸은 그 칸 색 바꾸기, 나머지 자리는 설정 패널.
     override func rightMouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        cells.first(where: { $0.rect.contains(p) })?.secondary?()
+        if let secondary = cells.first(where: { $0.rect.contains(p) })?.secondary {
+            secondary()
+        } else {
+            controller?.toggleSettingsFromPanel()
+        }
     }
 }

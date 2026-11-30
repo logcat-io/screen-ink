@@ -29,6 +29,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     private var shiftTap = false
     private var exporting = false
     private var editor: NSTextField?
+    /// −/+로 굵기를 바꾼 직후 커서에 크기 미리보기를 띄울 마감 시각.
+    private var sizeHintUntil: TimeInterval = 0
+    private var sizeHintVisible = false
 
     /// 창 좌표의 마우스 위치. 이 화면 밖이면 nil. AppController의 타이머가 갱신한다.
     var mouse: CGPoint? {
@@ -117,6 +120,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             circle.lineWidth = 1
             circle.stroke()
         }
+        if sizeHintVisible, !settings.flashlight, settings.tool != .eraser {
+            drawSizeHint(at: m)
+        }
         if settings.halo {
             let r: CGFloat = 28
             NSColor.systemYellow.withAlphaComponent(0.35).setFill()
@@ -130,6 +136,28 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             NSColor(white: 0, alpha: 0.65).setFill()
             shade.fill()
         }
+    }
+
+    /// 커서 위치에 지금 굵기만 한 점과 숫자를 그린다.
+    private func drawSizeHint(at m: CGPoint) {
+        let d = max(settings.width, 2)
+        let dot = CGRect(x: m.x - d / 2, y: m.y - d / 2, width: d, height: d)
+        settings.color.setFill()
+        NSBezierPath(ovalIn: dot).fill()
+        let ring = NSBezierPath(ovalIn: dot.insetBy(dx: -3, dy: -3))
+        NSColor(white: 1, alpha: 0.9).setStroke()
+        ring.lineWidth = 1.5
+        ring.stroke()
+        let label = "\(Int(settings.width.rounded()))pt" as NSString
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
+            .foregroundColor: NSColor.white,
+        ]
+        let size = label.size(withAttributes: attrs)
+        let box = CGRect(x: m.x + d / 2 + 8, y: m.y - size.height / 2 - 2, width: size.width + 10, height: size.height + 4)
+        NSColor(white: 0.1, alpha: 0.8).setFill()
+        NSBezierPath(roundedRect: box, xRadius: 5, yRadius: 5).fill()
+        label.draw(at: CGPoint(x: box.minX + 5, y: box.minY + 2), withAttributes: attrs)
     }
 
     // MARK: - 마우스·펜
@@ -319,6 +347,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     /// AppController의 60Hz 타이머가 부른다. 다 사라진 것은 버리고, 사라지는 중이면 다시 그린다.
     func advanceFading() {
         let now = ProcessInfo.processInfo.systemUptime
+        if sizeHintVisible, now >= sizeHintUntil {
+            sizeHintVisible = false
+            needsDisplay = true
+        }
         // 그리는 중인 획도 꼬리가 사라지므로, 마우스를 멈추고 있어도 계속 다시 그린다.
         if let first = currentTimes.first, now - first > settings.fadeDelay { needsDisplay = true }
         guard !fading.isEmpty else { return }
@@ -340,7 +372,26 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             settings.eraserRadius = (settings.eraserRadius + step).clamped(4, 150)
         } else {
             settings.width = (settings.width + step * 0.5).clamped(1, 40)
+            current?.width = settings.width
         }
+    }
+
+    /// −/+ 한 번. 그리는 중인 획·도형에도 바로 반영하고, 커서에 새 크기를 잠깐 보여 준다.
+    /// 굵을수록 한 칸을 크게 잡아서 1→40을 너무 오래 누르지 않게 한다(오르내림이 서로 되돌아가게 맞춤).
+    func adjustSize(_ direction: CGFloat) {
+        if settings.flashlight {
+            settings.flashlightRadius = (settings.flashlightRadius + direction * 20).clamped(30, 800)
+        } else if settings.tool == .eraser {
+            settings.eraserRadius = (settings.eraserRadius + direction * 2).clamped(4, 150)
+        } else {
+            let w = settings.width.rounded()
+            let step: CGFloat = direction > 0 ? (w < 10 ? 1 : w < 20 ? 2 : 4) : (w <= 10 ? 1 : w <= 20 ? 2 : 4)
+            settings.width = (w + direction * step).clamped(1, 40)
+            current?.width = settings.width
+        }
+        sizeHintUntil = ProcessInfo.processInfo.systemUptime + 0.8
+        sizeHintVisible = true
+        needsDisplay = true
     }
 
     private func shapeItem(from a: CGPoint, to target: CGPoint, constrain: Bool) -> Item {
@@ -385,6 +436,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9, 29: 0,
     ]
 
+    /// − / + 키(=, ⇧=, 키패드 포함)는 단축키 설정과 상관없이 늘 굵기를 바꾼다. 단축키에 걸어 둔 키가 먼저다.
+    private static let sizeKeys: [UInt16: CGFloat] = [27: -1, 24: 1, 78: -1, 69: 1]
+
     override func keyDown(with event: NSEvent) {
         shiftTap = false
         if let action = Shortcuts.shared.action(for: event) {
@@ -392,6 +446,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             return
         }
         let mods = event.modifierFlags.intersection(KeyCombo.relevant)
+        if let direction = CanvasView.sizeKeys[event.keyCode], mods.subtracting(.shift).isEmpty {
+            adjustSize(direction)
+            return
+        }
         if mods == .control, let n = CanvasView.digitKeys[event.keyCode] {
             addBadge(n == 0 ? 10 : n)
         }
@@ -409,8 +467,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         switch action {
         case .flashlight: settings.flashlight.toggle()
         case .pickColor: ColorEditor.shared.edit(slot: settings.colorIndex)
-        case .widthDown: settings.width = (settings.width - 1).clamped(1, 40)
-        case .widthUp: settings.width = (settings.width + 1).clamped(1, 40)
+        case .widthDown: adjustSize(-1)
+        case .widthUp: adjustSize(1)
         case .whiteboard: settings.whiteboard.toggle()
         case .undo: undo()
         case .redo: redo()

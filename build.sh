@@ -11,7 +11,7 @@ source tools/sdk.sh
 
 swiftc -O -swift-version 5 \
   -target "$(uname -m)-apple-macos14.0" \
-  -framework AppKit -framework Carbon -framework ServiceManagement \
+  -framework AppKit -framework Carbon -framework ServiceManagement -framework SwiftUI \
   Sources/*.swift -o "$APP/Contents/MacOS/ScreenInk"
 
 cp Info.plist "$APP/Contents/Info.plist"

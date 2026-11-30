@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 import ServiceManagement
 
 final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
+    static let stateDidChange = Notification.Name("ScreenInkStateDidChange")
     private var statusItem: NSStatusItem!
     private var overlays: [OverlayWindow] = []
     private var panel: ToolPanel!
@@ -38,6 +39,12 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         if args.contains("--start") { startDrawing() } else { updateVisibility() }
         if args.contains("--shortcuts") { openShortcuts() }
         if args.contains("--colors") { openColors() }
+        if args.contains("--settings") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self, let anchor = self.statusItem.button?.window?.frame else { return }
+                self.toggleSettings(anchor: anchor, below: true)
+            }
+        }
     }
 
     /// 단축키가 바뀌거나 설정 창에서 녹화를 시작·종료할 때마다 전역 단축키를 다시 건다.
@@ -128,6 +135,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         }
         if drawing { panel.show(near: screenUnderMouse()) } else { panel.orderOut(nil) }
         updateStatusIcon()
+        NotificationCenter.default.post(name: AppController.stateDidChange, object: nil)
     }
 
     @objc private func tick() {
@@ -202,7 +210,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusClicked)
-        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseDown])
         updateStatusIcon()
     }
 
@@ -210,105 +218,62 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         statusItem?.button?.image = LogoMark.statusImage(active: drawing, ghost: settings.ghost)
     }
 
-    /// 왼쪽 클릭은 그리기 토글, 오른쪽·⌃·⌥ 클릭은 메뉴.
+    /// 왼쪽 클릭은 그리기 토글, 오른쪽·⌃·⌥ 클릭은 설정 패널.
+    /// 오른쪽은 누르는 순간(rightMouseDown)에 열어서 메뉴 추적에 기대지 않는다.
     @objc private func statusClicked() {
         let event = NSApp.currentEvent
-        let wantsMenu = event?.type == .rightMouseUp
+        let wantsSettings = event?.type == .rightMouseDown
             || event?.modifierFlags.contains(.control) == true
             || event?.modifierFlags.contains(.option) == true
-        if wantsMenu {
-            statusItem.menu = buildMenu()
-            statusItem.button?.performClick(nil)
-            statusItem.menu = nil
+        if wantsSettings {
+            guard let anchor = statusItem.button?.window?.frame else { return }
+            toggleSettings(anchor: anchor, below: true)
         } else {
+            settingsPanel?.hide()
             toggleDrawing()
         }
     }
 
-    private func buildMenu() -> NSMenu {
-        let menu = NSMenu()
-        func item(_ title: String, _ action: Selector, checked: Bool = false, shortcut: ShortcutAction? = nil) {
-            var text = title
-            if let shortcut, let combo = Shortcuts.shared.combo(for: shortcut) { text += "   \(combo.display)" }
-            let entry = NSMenuItem(title: text, action: action, keyEquivalent: "")
-            entry.target = self
-            entry.state = checked ? .on : .off
-            menu.addItem(entry)
+    private var settingsPanel: SettingsPanel?
+
+    func toggleSettings(anchor: CGRect, below: Bool) {
+        if let panel = settingsPanel, panel.isVisible {
+            // 한 번의 오른쪽 클릭이 action을 두 번 보내도 열자마자 닫히지 않게 한다.
+            if !panel.justOpened { panel.hide() }
+            return
         }
-        item(drawing ? "그리기 끝내기" : "그리기 시작", #selector(toggleDrawing), shortcut: .toggleDrawing)
-        item("고스트 모드 (그림 유지 · 클릭 통과 · fn으로 그리기)", #selector(toggleGhost),
-             checked: settings.ghost, shortcut: .toggleGhost)
-        menu.addItem(.separator())
-        item("화이트보드", #selector(toggleWhiteboard), checked: settings.whiteboard)
-        item("손전등", #selector(toggleFlashlight), checked: settings.flashlight)
-        item("커서 헤일로", #selector(toggleHalo), checked: settings.halo)
-        let timingItem = NSMenuItem(title: "레이저가 사라지는 시간", action: nil, keyEquivalent: "")
-        let timingMenu = NSMenu()
-        let delaySlider = NSMenuItem()
-        delaySlider.view = SliderMenuView(title: "흐려지기 전 대기", value: settings.fadeDelay,
-                                          range: Settings.fadeDelayRange, step: 0.05) { [weak self] in
-            self?.settings.fadeDelay = $0
+        if settingsPanel == nil {
+            let panel = SettingsPanel(controller: self)
+            panel.onHide = { [weak self] in self?.returnKeyToCanvas() }
+            settingsPanel = panel
         }
-        timingMenu.addItem(delaySlider)
-        let durationSlider = NSMenuItem()
-        durationSlider.view = SliderMenuView(title: "흐려지는 시간", value: settings.fadeDuration,
-                                             range: Settings.fadeDurationRange, step: 0.05) { [weak self] in
-            self?.settings.fadeDuration = $0
-        }
-        timingMenu.addItem(durationSlider)
-        timingMenu.addItem(.separator())
-        let resetTiming = NSMenuItem(
-            title: "기본값으로 (대기 \(SliderMenuView.seconds(Settings.defaultFadeDelay)) · 흐려짐 \(SliderMenuView.seconds(Settings.defaultFadeDuration)))",
-            action: #selector(resetFadeTiming), keyEquivalent: "")
-        resetTiming.target = self
-        timingMenu.addItem(resetTiming)
-        timingItem.submenu = timingMenu
-        menu.addItem(timingItem)
-        menu.addItem(.separator())
-        let paletteItem = NSMenuItem(title: "팔레트", action: nil, keyEquivalent: "")
-        let paletteMenu = NSMenu()
-        for (index, preset) in PalettePreset.all.enumerated() {
-            let entry = NSMenuItem(title: preset.name, action: #selector(applyPreset(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.tag = index
-            entry.image = preset.swatchImage()
-            entry.state = preset.matches(settings.palette) ? .on : .off
-            paletteMenu.addItem(entry)
-        }
-        paletteMenu.addItem(.separator())
-        let custom = NSMenuItem(title: "색 설정…", action: #selector(openColors), keyEquivalent: "")
-        custom.target = self
-        paletteMenu.addItem(custom)
-        paletteItem.submenu = paletteMenu
-        menu.addItem(paletteItem)
-        menu.addItem(.separator())
-        item("모든 화면 지우기", #selector(clearAllScreens))
-        item("그림을 데스크톱에 PNG로 저장", #selector(saveAllScreens))
-        menu.addItem(.separator())
-        item("단축키 보기", #selector(showHelp))
-        item("단축키 설정…", #selector(openShortcuts))
-        item("로그인 시 자동 실행", #selector(toggleLoginItem), checked: SMAppService.mainApp.status == .enabled)
-        menu.addItem(.separator())
-        item("종료", #selector(quit))
-        return menu
+        settingsPanel?.show(anchor: anchor, below: below)
     }
 
-    @objc private func toggleWhiteboard() { settings.whiteboard.toggle() }
-    @objc private func toggleFlashlight() { settings.flashlight.toggle() }
-    @objc private func toggleHalo() { settings.halo.toggle() }
-    @objc private func resetFadeTiming() {
+    /// 도구 패널 톱니·오른쪽 클릭. 그리는 중엔 메뉴 막대가 오버레이에 덮여 있어서 여기가 설정 입구다.
+    func toggleSettingsFromPanel() {
+        toggleSettings(anchor: panel.frame, below: false)
+    }
+
+    private func returnKeyToCanvas() {
+        guard drawing, let window = overlayUnderMouse() ?? overlays.first else { return }
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(window.canvas)
+    }
+
+    @objc func resetFadeTiming() {
         settings.fadeDelay = Settings.defaultFadeDelay
         settings.fadeDuration = Settings.defaultFadeDuration
     }
-    @objc private func clearAllScreens() { overlays.forEach { $0.canvas.clearAll() } }
-    @objc private func quit() { NSApp.terminate(nil) }
+    @objc func clearAllScreens() { overlays.forEach { $0.canvas.clearAll() } }
+    @objc func quit() { NSApp.terminate(nil) }
 
-    @objc private func saveAllScreens() {
+    @objc func saveAllScreens() {
         let saved = overlays.filter { !$0.canvas.items.isEmpty }.compactMap { $0.canvas.saveSnapshot() }
         if saved.isEmpty { NSSound.beep() }
     }
 
-    @objc private func toggleLoginItem() {
+    @objc func toggleLoginItem() {
         do {
             if SMAppService.mainApp.status == .enabled {
                 try SMAppService.mainApp.unregister()
@@ -320,27 +285,28 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         }
     }
 
-    @objc private func showHelp() { showAlert("ScreenInk 단축키", helpText()) }
-
     private var shortcutsWindow: ShortcutsWindowController?
     private var colorsWindow: ColorsWindowController?
 
-    @objc private func applyPreset(_ sender: NSMenuItem) {
-        settings.apply(PalettePreset.all[sender.tag])
-    }
-
-    @objc private func openColors() {
+    @objc func openColors() {
         if colorsWindow == nil { colorsWindow = ColorsWindowController() }
-        NSApp.activate(ignoringOtherApps: true)
-        colorsWindow?.showWindow(nil)
-        colorsWindow?.window?.makeKeyAndOrderFront(nil)
+        present(colorsWindow)
     }
 
-    @objc private func openShortcuts() {
+    @objc func openShortcuts() {
         if shortcutsWindow == nil { shortcutsWindow = ShortcutsWindowController() }
+        present(shortcutsWindow)
+    }
+
+    /// 그리는 중에 열면 오버레이에 가리지 않게 그 위 층으로 올린다.
+    private func present(_ controller: NSWindowController?) {
+        settingsPanel?.hide()
+        guard let window = controller?.window else { return }
+        window.level = drawing ? NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 2) : .normal
+        window.collectionBehavior = drawing ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
         NSApp.activate(ignoringOtherApps: true)
-        shortcutsWindow?.showWindow(nil)
-        shortcutsWindow?.window?.makeKeyAndOrderFront(nil)
+        controller?.showWindow(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func showAlert(_ title: String, _ message: String) {
@@ -349,28 +315,5 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         alert.messageText = title
         alert.informativeText = message
         alert.runModal()
-    }
-
-    private func helpText() -> String {
-        var lines: [String] = []
-        for section in ShortcutAction.sections {
-            lines.append(section.title)
-            for action in section.actions {
-                lines.append("  \(Shortcuts.shared.display(for: action))   \(action.title)")
-            }
-            lines.append("")
-        }
-        lines.append("고정 조작")
-        lines.append("  ⌥ 누른 채 펜 떼기   끝에 화살촉")
-        lines.append("  ⌃⌥ 누른 채 드래그   지우개")
-        lines.append("  Shift 드래그   45° 선 / 정사각형·정원")
-        lines.append("  Shift만 탭   손전등")
-        lines.append("  ⌃1 … ⌃0   번호 배지")
-        lines.append("  스크롤   굵기 (지우개·손전등이면 크기)")
-        lines.append("  고스트 모드에서 fn   누르는 동안 그리기")
-        lines.append("  도구 패널 색 오른쪽 클릭   그 칸 색 바꾸기")
-        lines.append("")
-        lines.append("바꾸려면 메뉴 → 단축키 설정…")
-        return lines.joined(separator: "\n")
     }
 }
