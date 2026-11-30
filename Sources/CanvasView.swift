@@ -296,6 +296,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         switch action {
         case .flashlight: settings.flashlight.toggle()
+        case .pickColor: ColorEditor.shared.edit(slot: settings.colorIndex)
         case .widthDown: settings.width = (settings.width - 1).clamped(1, 40)
         case .widthUp: settings.width = (settings.width + 1).clamped(1, 40)
         case .whiteboard: settings.whiteboard.toggle()
@@ -480,13 +481,13 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         items = [
             Item(shape: .stroke(points: wave, pressures: Array(repeating: 1, count: wave.count), arrow: true),
-                 color: Settings.palette[0], width: 5),
+                 color: settings.palette[0], width: 5),
             Item(shape: .line(from: CGPoint(x: w * 0.2, y: h * 0.45), to: CGPoint(x: w * 0.4, y: h * 0.55), arrow: true),
-                 color: Settings.palette[4], width: 4),
-            Item(shape: .rect(CGRect(x: w * 0.45, y: h * 0.4, width: 220, height: 140)), color: Settings.palette[3], width: 4),
-            Item(shape: .ellipse(CGRect(x: w * 0.65, y: h * 0.4, width: 200, height: 140)), color: Settings.palette[2], width: 4),
-            Item(shape: .text("ScreenInk 테스트", origin: CGPoint(x: w * 0.2, y: h * 0.3), size: 32), color: Settings.palette[5], width: 4),
-            Item(shape: .badge(1, center: CGPoint(x: w * 0.47, y: h * 0.62)), color: Settings.palette[1], width: 4),
+                 color: settings.palette[4], width: 4),
+            Item(shape: .rect(CGRect(x: w * 0.45, y: h * 0.4, width: 220, height: 140)), color: settings.palette[3], width: 4),
+            Item(shape: .ellipse(CGRect(x: w * 0.65, y: h * 0.4, width: 200, height: 140)), color: settings.palette[2], width: 4),
+            Item(shape: .text("ScreenInk 테스트", origin: CGPoint(x: w * 0.2, y: h * 0.3), size: 32), color: settings.palette[5], width: 4),
+            Item(shape: .badge(1, center: CGPoint(x: w * 0.47, y: h * 0.62)), color: settings.palette[1], width: 4),
         ]
         needsDisplay = true
     }

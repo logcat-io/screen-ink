@@ -81,6 +81,8 @@ final class ToolPanelView: NSView {
         let rect: CGRect
         let draw: (CGRect) -> Void
         let action: () -> Void
+        /// 오른쪽 클릭(또는 ⌃클릭) 동작.
+        var secondary: (() -> Void)? = nil
     }
 
     private static let panelWidth: CGFloat = 52
@@ -120,18 +122,20 @@ final class ToolPanelView: NSView {
             action: { s.flashlight.toggle() })
         y += 6
 
-        let palette = Settings.palette
         let half = inner / 2
-        for row in 0..<((palette.count + 1) / 2) {
+        for row in 0..<((Settings.slotCount + 1) / 2) {
             for col in 0..<2 {
                 let index = row * 2 + col
-                guard index < palette.count else { continue }
+                guard index < Settings.slotCount else { continue }
                 let rect = CGRect(x: 6 + CGFloat(col) * half, y: y, width: half, height: 22)
                 cells.append(Cell(rect: rect, draw: { [unowned self] r in self.swatch(index, in: r) },
-                                  action: { s.colorIndex = index }))
+                                  action: { s.colorIndex = index },
+                                  secondary: { ColorEditor.shared.edit(slot: index) }))
             }
             y += 22
         }
+        add(28, draw: { [unowned self] r in self.symbol("paintpalette", in: r, selected: false, size: 14) },
+            action: { ColorEditor.shared.edit(slot: s.colorIndex) })
         y += 6
 
         add(28, draw: { r in
@@ -188,22 +192,17 @@ final class ToolPanelView: NSView {
     private func swatch(_ index: Int, in r: CGRect) {
         let d: CGFloat = 14
         let dot = CGRect(x: r.midX - d / 2, y: r.midY - d / 2, width: d, height: d)
-        Settings.palette[index].setFill()
-        NSBezierPath(ovalIn: dot).fill()
-        let ring: NSBezierPath
+        PalettePreset.drawDot(Settings.shared.palette[index], in: dot)
         if Settings.shared.colorIndex == index {
             NSColor.white.setStroke()
-            ring = NSBezierPath(ovalIn: dot.insetBy(dx: -3, dy: -3))
+            let ring = NSBezierPath(ovalIn: dot.insetBy(dx: -3, dy: -3))
             ring.lineWidth = 2
-        } else {
-            NSColor(white: 1, alpha: 0.3).setStroke()
-            ring = NSBezierPath(ovalIn: dot)
-            ring.lineWidth = 1
+            ring.stroke()
         }
-        ring.stroke()
     }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
         let p = convert(event.locationInWindow, from: nil)
         if let cell = cells.first(where: { $0.rect.contains(p) }) {
             cell.action()
@@ -211,5 +210,10 @@ final class ToolPanelView: NSView {
         } else {
             window?.performDrag(with: event)
         }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        cells.first(where: { $0.rect.contains(p) })?.secondary?()
     }
 }

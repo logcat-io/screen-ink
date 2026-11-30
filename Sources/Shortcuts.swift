@@ -76,13 +76,13 @@ enum ShortcutAction: String, CaseIterable {
     case toggleDrawing, toggleGhost
     case pen, line, arrow, rect, ellipse, text, eraser, hand, flashlight
     case color1, color2, color3, color4, color5, color6, color7, color8
-    case widthDown, widthUp, whiteboard, undo, redo, clear, copy, save, exit
+    case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, copy, save, exit
 
     static let sections: [(title: String, actions: [ShortcutAction])] = [
         ("어디서나", [.toggleDrawing, .toggleGhost]),
         ("도구", [.pen, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight]),
         ("색", [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
-        ("편집", [.widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .copy, .save, .exit]),
+        ("편집", [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .copy, .save, .exit]),
     ]
 
     /// 그리기 모드 밖에서도 동작하는 시스템 전역 단축키인가.
@@ -108,14 +108,15 @@ enum ShortcutAction: String, CaseIterable {
         case .eraser: return "지우개"
         case .hand: return "이동"
         case .flashlight: return "손전등"
-        case .color1: return "빨강"
-        case .color2: return "주황"
-        case .color3: return "노랑"
-        case .color4: return "초록"
-        case .color5: return "파랑"
-        case .color6: return "보라"
-        case .color7: return "흰색"
-        case .color8: return "검정"
+        case .color1: return "색 1"
+        case .color2: return "색 2"
+        case .color3: return "색 3"
+        case .color4: return "색 4"
+        case .color5: return "색 5"
+        case .color6: return "색 6"
+        case .color7: return "색 7"
+        case .color8: return "색 8"
+        case .pickColor: return "지금 색 바꾸기(색상 패널)"
         case .widthDown: return "굵기 줄이기"
         case .widthUp: return "굵기 늘리기"
         case .whiteboard: return "화이트보드"
@@ -149,6 +150,7 @@ enum ShortcutAction: String, CaseIterable {
         case .color6: return KeyCombo(kVK_ANSI_6)
         case .color7: return KeyCombo(kVK_ANSI_7)
         case .color8: return KeyCombo(kVK_ANSI_8)
+        case .pickColor: return KeyCombo(kVK_ANSI_I, .command)
         case .widthDown: return KeyCombo(kVK_ANSI_LeftBracket)
         case .widthUp: return KeyCombo(kVK_ANSI_RightBracket)
         case .whiteboard: return KeyCombo(kVK_ANSI_W, .command)

@@ -37,6 +37,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         if args.contains("--demo") { overlays.forEach { $0.canvas.loadDemo() } }
         if args.contains("--start") { startDrawing() } else { updateVisibility() }
         if args.contains("--shortcuts") { openShortcuts() }
+        if args.contains("--colors") { openColors() }
     }
 
     /// 단축키가 바뀌거나 설정 창에서 녹화를 시작·종료할 때마다 전역 단축키를 다시 건다.
@@ -205,10 +206,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     }
 
     private func updateStatusIcon() {
-        let name = drawing ? "pencil.tip.crop.circle.fill" : (settings.ghost ? "pencil.tip.crop.circle" : "scribble.variable")
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "ScreenInk")
-        image?.isTemplate = true
-        statusItem?.button?.image = image
+        statusItem?.button?.image = LogoMark.statusImage(active: drawing, ghost: settings.ghost)
     }
 
     /// 왼쪽 클릭은 그리기 토글, 오른쪽·⌃·⌥ 클릭은 메뉴.
@@ -243,6 +241,23 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         item("화이트보드", #selector(toggleWhiteboard), checked: settings.whiteboard)
         item("손전등", #selector(toggleFlashlight), checked: settings.flashlight)
         item("커서 헤일로", #selector(toggleHalo), checked: settings.halo)
+        menu.addItem(.separator())
+        let paletteItem = NSMenuItem(title: "팔레트", action: nil, keyEquivalent: "")
+        let paletteMenu = NSMenu()
+        for (index, preset) in PalettePreset.all.enumerated() {
+            let entry = NSMenuItem(title: preset.name, action: #selector(applyPreset(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.tag = index
+            entry.image = preset.swatchImage()
+            entry.state = preset.matches(settings.palette) ? .on : .off
+            paletteMenu.addItem(entry)
+        }
+        paletteMenu.addItem(.separator())
+        let custom = NSMenuItem(title: "색 설정…", action: #selector(openColors), keyEquivalent: "")
+        custom.target = self
+        paletteMenu.addItem(custom)
+        paletteItem.submenu = paletteMenu
+        menu.addItem(paletteItem)
         menu.addItem(.separator())
         item("모든 화면 지우기", #selector(clearAllScreens))
         item("그림을 데스크톱에 PNG로 저장", #selector(saveAllScreens))
@@ -281,6 +296,18 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc private func showHelp() { showAlert("ScreenInk 단축키", helpText()) }
 
     private var shortcutsWindow: ShortcutsWindowController?
+    private var colorsWindow: ColorsWindowController?
+
+    @objc private func applyPreset(_ sender: NSMenuItem) {
+        settings.apply(PalettePreset.all[sender.tag])
+    }
+
+    @objc private func openColors() {
+        if colorsWindow == nil { colorsWindow = ColorsWindowController() }
+        NSApp.activate(ignoringOtherApps: true)
+        colorsWindow?.showWindow(nil)
+        colorsWindow?.window?.makeKeyAndOrderFront(nil)
+    }
 
     @objc private func openShortcuts() {
         if shortcutsWindow == nil { shortcutsWindow = ShortcutsWindowController() }
@@ -314,6 +341,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         lines.append("  ⌃1 … ⌃0   번호 배지")
         lines.append("  스크롤   굵기 (지우개·손전등이면 크기)")
         lines.append("  고스트 모드에서 fn   누르는 동안 그리기")
+        lines.append("  도구 패널 색 오른쪽 클릭   그 칸 색 바꾸기")
         lines.append("")
         lines.append("바꾸려면 메뉴 → 단축키 설정…")
         return lines.joined(separator: "\n")

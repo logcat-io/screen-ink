@@ -22,16 +22,7 @@ final class Settings {
     static let shared = Settings()
     static let didChange = Notification.Name("ScreenInkSettingsDidChange")
 
-    static let palette: [NSColor] = [
-        NSColor(srgbRed: 1.00, green: 0.23, blue: 0.19, alpha: 1),
-        NSColor(srgbRed: 1.00, green: 0.58, blue: 0.00, alpha: 1),
-        NSColor(srgbRed: 1.00, green: 0.84, blue: 0.04, alpha: 1),
-        NSColor(srgbRed: 0.20, green: 0.78, blue: 0.35, alpha: 1),
-        NSColor(srgbRed: 0.04, green: 0.52, blue: 1.00, alpha: 1),
-        NSColor(srgbRed: 0.69, green: 0.32, blue: 0.87, alpha: 1),
-        NSColor(srgbRed: 1.00, green: 1.00, blue: 1.00, alpha: 1),
-        NSColor(srgbRed: 0.00, green: 0.00, blue: 0.00, alpha: 1),
-    ]
+    static let slotCount = 8
 
     private let defaults = UserDefaults.standard
 
@@ -44,14 +35,27 @@ final class Settings {
     var ghost: Bool { didSet { defaults.set(ghost, forKey: "ghost"); notify() } }
     var flashlight = false { didSet { notify() } }
     var whiteboard = false { didSet { notify() } }
+    /// 숫자 키 1–8에 붙는 색 8칸. 칸마다 바꿀 수 있고 반투명도 된다.
+    var palette: [NSColor] { didSet { defaults.set(palette.map(\.hexString), forKey: "palette"); notify() } }
 
-    var color: NSColor { Settings.palette[colorIndex] }
+    var color: NSColor { palette[colorIndex] }
+
+    func setColor(_ color: NSColor, at slot: Int) {
+        guard palette.indices.contains(slot) else { return }
+        palette[slot] = color
+    }
+
+    func apply(_ preset: PalettePreset) {
+        palette = preset.colors
+    }
 
     private init() {
         let d = UserDefaults.standard
         tool = Tool(rawValue: d.string(forKey: "tool") ?? "") ?? .pen
         let index = d.object(forKey: "colorIndex") as? Int ?? 0
-        colorIndex = Settings.palette.indices.contains(index) ? index : 0
+        colorIndex = (0..<Settings.slotCount).contains(index) ? index : 0
+        let saved = (d.stringArray(forKey: "palette") ?? []).compactMap(NSColor.init(hex:))
+        palette = saved.count == Settings.slotCount ? saved : PalettePreset.standard.colors
         width = CGFloat(d.object(forKey: "width") as? Double ?? 4)
         eraserRadius = CGFloat(d.object(forKey: "eraserRadius") as? Double ?? 16)
         flashlightRadius = CGFloat(d.object(forKey: "flashlightRadius") as? Double ?? 120)
