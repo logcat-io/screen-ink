@@ -68,7 +68,7 @@ final class Settings {
         halo = d.bool(forKey: "halo")
         ghost = d.bool(forKey: "ghost")
         fading = d.bool(forKey: "fading")
-        fadeDelay = d.object(forKey: "fadeDelay") as? Double ?? 0.5
+        fadeDelay = d.object(forKey: "fadeDelay") as? Double ?? 0.25
     }
 
     private func notify() {
