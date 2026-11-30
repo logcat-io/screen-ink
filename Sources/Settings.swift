@@ -39,8 +39,11 @@ final class Settings {
     /// 펜 획은 점마다 그린 시각을 따로 재서 먼저 그린 꼬리부터 사라진다.
     var fading: Bool { didSet { defaults.set(fading, forKey: "fading"); notify() } }
     var fadeDelay: Double { didSet { defaults.set(fadeDelay, forKey: "fadeDelay"); notify() } }
-    static let fadeDuration: Double = 0.5
-    static let fadeDelayChoices: [Double] = [0.25, 0.5, 1, 2, 3]
+    var fadeDuration: Double { didSet { defaults.set(fadeDuration, forKey: "fadeDuration"); notify() } }
+    static let defaultFadeDelay: Double = 0.25
+    static let defaultFadeDuration: Double = 0.3
+    static let fadeDelayRange: ClosedRange<Double> = 0...3
+    static let fadeDurationRange: ClosedRange<Double> = 0.1...2
     /// 숫자 키 1–8에 붙는 색 8칸. 칸마다 바꿀 수 있고 반투명도 된다.
     var palette: [NSColor] { didSet { defaults.set(palette.map(\.hexString), forKey: "palette"); notify() } }
 
@@ -68,7 +71,10 @@ final class Settings {
         halo = d.bool(forKey: "halo")
         ghost = d.bool(forKey: "ghost")
         fading = d.bool(forKey: "fading")
-        fadeDelay = d.object(forKey: "fadeDelay") as? Double ?? 0.25
+        let delay = d.object(forKey: "fadeDelay") as? Double ?? Settings.defaultFadeDelay
+        fadeDelay = min(max(delay, Settings.fadeDelayRange.lowerBound), Settings.fadeDelayRange.upperBound)
+        let duration = d.object(forKey: "fadeDuration") as? Double ?? Settings.defaultFadeDuration
+        fadeDuration = min(max(duration, Settings.fadeDurationRange.lowerBound), Settings.fadeDurationRange.upperBound)
     }
 
     private func notify() {

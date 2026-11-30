@@ -243,18 +243,28 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         item("손전등", #selector(toggleFlashlight), checked: settings.flashlight)
         item("커서 헤일로", #selector(toggleHalo), checked: settings.halo)
         item("사라지는 잉크", #selector(toggleFading), checked: settings.fading, shortcut: .fading)
-        let delayItem = NSMenuItem(title: "사라지기까지", action: nil, keyEquivalent: "")
-        let delayMenu = NSMenu()
-        for seconds in Settings.fadeDelayChoices {
-            let label = seconds < 1 ? "\(seconds)초" : "\(Int(seconds))초"
-            let entry = NSMenuItem(title: label, action: #selector(setFadeDelay(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.representedObject = seconds
-            entry.state = settings.fadeDelay == seconds ? .on : .off
-            delayMenu.addItem(entry)
+        let timingItem = NSMenuItem(title: "사라지는 시간", action: nil, keyEquivalent: "")
+        let timingMenu = NSMenu()
+        let delaySlider = NSMenuItem()
+        delaySlider.view = SliderMenuView(title: "흐려지기 전 대기", value: settings.fadeDelay,
+                                          range: Settings.fadeDelayRange, step: 0.05) { [weak self] in
+            self?.settings.fadeDelay = $0
         }
-        delayItem.submenu = delayMenu
-        menu.addItem(delayItem)
+        timingMenu.addItem(delaySlider)
+        let durationSlider = NSMenuItem()
+        durationSlider.view = SliderMenuView(title: "흐려지는 시간", value: settings.fadeDuration,
+                                             range: Settings.fadeDurationRange, step: 0.05) { [weak self] in
+            self?.settings.fadeDuration = $0
+        }
+        timingMenu.addItem(durationSlider)
+        timingMenu.addItem(.separator())
+        let resetTiming = NSMenuItem(
+            title: "기본값으로 (대기 \(SliderMenuView.seconds(Settings.defaultFadeDelay)) · 흐려짐 \(SliderMenuView.seconds(Settings.defaultFadeDuration)))",
+            action: #selector(resetFadeTiming), keyEquivalent: "")
+        resetTiming.target = self
+        timingMenu.addItem(resetTiming)
+        timingItem.submenu = timingMenu
+        menu.addItem(timingItem)
         menu.addItem(.separator())
         let paletteItem = NSMenuItem(title: "팔레트", action: nil, keyEquivalent: "")
         let paletteMenu = NSMenu()
@@ -288,8 +298,9 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc private func toggleFlashlight() { settings.flashlight.toggle() }
     @objc private func toggleHalo() { settings.halo.toggle() }
     @objc private func toggleFading() { settings.fading.toggle() }
-    @objc private func setFadeDelay(_ sender: NSMenuItem) {
-        if let seconds = sender.representedObject as? Double { settings.fadeDelay = seconds }
+    @objc private func resetFadeTiming() {
+        settings.fadeDelay = Settings.defaultFadeDelay
+        settings.fadeDuration = Settings.defaultFadeDuration
     }
     @objc private func clearAllScreens() { overlays.forEach { $0.canvas.clearAll() } }
     @objc private func quit() { NSApp.terminate(nil) }

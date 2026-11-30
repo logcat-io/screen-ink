@@ -254,7 +254,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     private func fadeAlpha(finishedAt: TimeInterval, now: TimeInterval) -> CGFloat {
         let elapsed = now - finishedAt - settings.fadeDelay
         guard elapsed > 0 else { return 1 }
-        return CGFloat(max(0, 1 - elapsed / Settings.fadeDuration))
+        return CGFloat(max(0, 1 - elapsed / settings.fadeDuration))
     }
 
     /// 점마다 시각이 있는 펜 획을 꼬리부터 흐리고 가늘게 그린다.
@@ -342,7 +342,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         // 그리는 중인 획도 꼬리가 사라지므로, 마우스를 멈추고 있어도 계속 다시 그린다.
         if let first = currentTimes.first, now - first > settings.fadeDelay { needsDisplay = true }
         guard !fading.isEmpty else { return }
-        let limit = settings.fadeDelay + Settings.fadeDuration
+        let limit = settings.fadeDelay + settings.fadeDuration
         let before = fading.count
         fading.removeAll { now - $0.lastTime >= limit }
         let anyFadingNow = fading.contains { now - ($0.times?.first ?? $0.finishedAt) > settings.fadeDelay }
