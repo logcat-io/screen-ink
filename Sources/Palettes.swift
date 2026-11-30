@@ -41,7 +41,7 @@ struct PalettePreset {
                       hexes: ["BF616A", "D08770", "EBCB8B", "A3BE8C", "88C0D0", "B48EAD", "ECEFF4", "2E3440"]),
         PalettePreset(name: "형광펜", note: "반투명이라 글자 위에 덧칠하기 좋음",
                       hexes: ["FFEB3B80", "76FF0380", "FF4FA380", "40C4FF80", "FFAB4080", "B388FF80", "FF3B30", "000000"]),
-        PalettePreset(name: "모노", note: "흑백에 포인트 하나",
+        PalettePreset(name: "모노", note: "흑백에 빨강·파랑 포인트",
                       hexes: ["FF3B30", "FFFFFF", "D1D1D6", "8E8E93", "48484A", "1C1C1E", "000000", "0A84FF"]),
     ]
 
