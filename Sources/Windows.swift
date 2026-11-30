@@ -120,6 +120,8 @@ final class ToolPanelView: NSView {
         }
         add(32, draw: { [unowned self] r in self.symbol("flashlight.on.fill", in: r, selected: s.flashlight) },
             action: { s.flashlight.toggle() })
+        add(32, draw: { [unowned self] r in self.symbol("hourglass", in: r, selected: s.fading) },
+            action: { s.fading.toggle() })
         y += 6
 
         let half = inner / 2

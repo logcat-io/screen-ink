@@ -134,6 +134,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         let location = NSEvent.mouseLocation
         for window in overlays where window.isVisible {
             window.canvas.mouse = NSMouseInRect(location, window.frame, false) ? window.convertPoint(fromScreen: location) : nil
+            window.canvas.advanceFading()
         }
         guard !drawing, settings.ghost else {
             if fnDrawing {
@@ -241,6 +242,19 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         item("화이트보드", #selector(toggleWhiteboard), checked: settings.whiteboard)
         item("손전등", #selector(toggleFlashlight), checked: settings.flashlight)
         item("커서 헤일로", #selector(toggleHalo), checked: settings.halo)
+        item("사라지는 잉크", #selector(toggleFading), checked: settings.fading, shortcut: .fading)
+        let delayItem = NSMenuItem(title: "사라지기까지", action: nil, keyEquivalent: "")
+        let delayMenu = NSMenu()
+        for seconds in Settings.fadeDelayChoices {
+            let label = seconds < 1 ? "\(seconds)초" : "\(Int(seconds))초"
+            let entry = NSMenuItem(title: label, action: #selector(setFadeDelay(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = seconds
+            entry.state = settings.fadeDelay == seconds ? .on : .off
+            delayMenu.addItem(entry)
+        }
+        delayItem.submenu = delayMenu
+        menu.addItem(delayItem)
         menu.addItem(.separator())
         let paletteItem = NSMenuItem(title: "팔레트", action: nil, keyEquivalent: "")
         let paletteMenu = NSMenu()
@@ -273,6 +287,10 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc private func toggleWhiteboard() { settings.whiteboard.toggle() }
     @objc private func toggleFlashlight() { settings.flashlight.toggle() }
     @objc private func toggleHalo() { settings.halo.toggle() }
+    @objc private func toggleFading() { settings.fading.toggle() }
+    @objc private func setFadeDelay(_ sender: NSMenuItem) {
+        if let seconds = sender.representedObject as? Double { settings.fadeDelay = seconds }
+    }
     @objc private func clearAllScreens() { overlays.forEach { $0.canvas.clearAll() } }
     @objc private func quit() { NSApp.terminate(nil) }
 

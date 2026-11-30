@@ -35,6 +35,11 @@ final class Settings {
     var ghost: Bool { didSet { defaults.set(ghost, forKey: "ghost"); notify() } }
     var flashlight = false { didSet { notify() } }
     var whiteboard = false { didSet { notify() } }
+    /// 사라지는 잉크: 새로 그린 것이 fadeDelay초 뒤 fadeDuration초 동안 서서히 사라진다.
+    var fading: Bool { didSet { defaults.set(fading, forKey: "fading"); notify() } }
+    var fadeDelay: Double { didSet { defaults.set(fadeDelay, forKey: "fadeDelay"); notify() } }
+    static let fadeDuration: Double = 0.6
+    static let fadeDelayChoices: [Double] = [0.5, 1, 2, 3, 5]
     /// 숫자 키 1–8에 붙는 색 8칸. 칸마다 바꿀 수 있고 반투명도 된다.
     var palette: [NSColor] { didSet { defaults.set(palette.map(\.hexString), forKey: "palette"); notify() } }
 
@@ -61,6 +66,8 @@ final class Settings {
         flashlightRadius = CGFloat(d.object(forKey: "flashlightRadius") as? Double ?? 120)
         halo = d.bool(forKey: "halo")
         ghost = d.bool(forKey: "ghost")
+        fading = d.bool(forKey: "fading")
+        fadeDelay = d.object(forKey: "fadeDelay") as? Double ?? 1
     }
 
     private func notify() {

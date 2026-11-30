@@ -74,13 +74,13 @@ struct KeyCombo: Codable, Hashable {
 
 enum ShortcutAction: String, CaseIterable {
     case toggleDrawing, toggleGhost
-    case pen, line, arrow, rect, ellipse, text, eraser, hand, flashlight
+    case pen, line, arrow, rect, ellipse, text, eraser, hand, flashlight, fading
     case color1, color2, color3, color4, color5, color6, color7, color8
     case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, copy, save, exit
 
     static let sections: [(title: String, actions: [ShortcutAction])] = [
         ("어디서나", [.toggleDrawing, .toggleGhost]),
-        ("도구", [.pen, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight]),
+        ("도구", [.pen, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight, .fading]),
         ("색", [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
         ("편집", [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .copy, .save, .exit]),
     ]
@@ -108,6 +108,7 @@ enum ShortcutAction: String, CaseIterable {
         case .eraser: return "지우개"
         case .hand: return "이동"
         case .flashlight: return "손전등"
+        case .fading: return "사라지는 잉크"
         case .color1: return "색 1"
         case .color2: return "색 2"
         case .color3: return "색 3"
@@ -142,6 +143,7 @@ enum ShortcutAction: String, CaseIterable {
         case .eraser: return KeyCombo(kVK_ANSI_E)
         case .hand: return KeyCombo(kVK_ANSI_H)
         case .flashlight: return KeyCombo(kVK_ANSI_F)
+        case .fading: return KeyCombo(kVK_ANSI_V)
         case .color1: return KeyCombo(kVK_ANSI_1)
         case .color2: return KeyCombo(kVK_ANSI_2)
         case .color3: return KeyCombo(kVK_ANSI_3)
@@ -189,7 +191,10 @@ final class Shortcuts {
 
     func combo(for action: ShortcutAction) -> KeyCombo? {
         if let override = overrides[action.rawValue] { return override }
-        return action.defaultCombo
+        // 새로 생긴 동작의 기본 키를 사용자가 이미 다른 동작에 써 두었으면, 기본값은 비워 둔다.
+        guard let fallback = action.defaultCombo,
+              !overrides.contains(where: { $0.key != action.rawValue && $0.value == fallback }) else { return nil }
+        return fallback
     }
 
     func display(for action: ShortcutAction) -> String {

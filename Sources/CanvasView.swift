@@ -11,6 +11,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     weak var host: CanvasHost?
 
     private(set) var items: [Item] = []
+    /// 사라지는 잉크로 그린 것. 실행 취소·지우개·이동·내보내기 대상이 아니다.
+    private var fading: [(item: Item, finishedAt: TimeInterval)] = []
+    var fadingCount: Int { fading.count }
     private var undoStack: [[Item]] = []
     private var redoStack: [[Item]] = []
 
@@ -85,6 +88,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             bounds.fill()
         }
         for item in items { item.draw() }
+        drawFading()
         current?.draw()
         guard !exporting else { return }
         drawPointerDecorations()
@@ -215,8 +219,52 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         default:
             break
         }
-        pushUndo()
-        items.append(item)
+        add(item)
+    }
+
+    /// 새 그림을 남긴다. 사라지는 잉크가 켜져 있으면 실행 취소 기록 대신 사라질 목록에 넣는다.
+    private func add(_ item: Item) {
+        if settings.fading {
+            fading.append((item, ProcessInfo.processInfo.systemUptime))
+        } else {
+            pushUndo()
+            items.append(item)
+        }
+        needsDisplay = true
+    }
+
+    private func fadeAlpha(finishedAt: TimeInterval, now: TimeInterval) -> CGFloat {
+        let elapsed = now - finishedAt - settings.fadeDelay
+        guard elapsed > 0 else { return 1 }
+        return CGFloat(max(0, 1 - elapsed / Settings.fadeDuration))
+    }
+
+    private func drawFading() {
+        guard !fading.isEmpty, !exporting, let context = NSGraphicsContext.current?.cgContext else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        for entry in fading {
+            let alpha = fadeAlpha(finishedAt: entry.finishedAt, now: now)
+            guard alpha > 0 else { continue }
+            // 획이 겹치는 부분이 더 진해지지 않도록 그림 하나를 한 레이어로 묶어 투명도를 준다.
+            context.saveGState()
+            context.setAlpha(alpha)
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            entry.item.draw()
+            context.endTransparencyLayer()
+            context.restoreGState()
+        }
+    }
+
+    /// AppController의 60Hz 타이머가 부른다. 다 사라진 것은 버리고, 사라지는 중이면 다시 그린다.
+    func advanceFading() {
+        guard !fading.isEmpty else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let limit = settings.fadeDelay + Settings.fadeDuration
+        let before = fading.count
+        fading.removeAll { now - $0.finishedAt >= limit }
+        if fading.count != before || fading.contains(where: { now - $0.finishedAt > settings.fadeDelay }) {
+            needsDisplay = true
+        }
     }
 
     override func scrollWheel(with event: NSEvent) {
@@ -296,6 +344,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         switch action {
         case .flashlight: settings.flashlight.toggle()
+        case .fading: settings.fading.toggle()
         case .pickColor: ColorEditor.shared.edit(slot: settings.colorIndex)
         case .widthDown: settings.width = (settings.width - 1).clamped(1, 40)
         case .widthUp: settings.width = (settings.width + 1).clamped(1, 40)
@@ -325,9 +374,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     private func addBadge(_ number: Int) {
         let center = mouse ?? CGPoint(x: bounds.midX, y: bounds.midY)
-        pushUndo()
-        items.append(Item(shape: .badge(number, center: center), color: settings.color, width: settings.width))
-        needsDisplay = true
+        add(Item(shape: .badge(number, center: center), color: settings.color, width: settings.width))
     }
 
     // MARK: - 실행 취소
@@ -355,6 +402,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     func clearAll() {
         commitText()
+        fading.removeAll()
+        needsDisplay = true
         guard !items.isEmpty else { return }
         pushUndo()
         items.removeAll()
@@ -395,8 +444,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(self)
         guard !string.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         let lineHeight = NSAttributedString(string: string, attributes: Item.textAttributes(size: size, color: color)).size().height
-        pushUndo()
-        items.append(Item(shape: .text(string, origin: CGPoint(x: frame.minX + 2, y: frame.maxY - lineHeight), size: size),
+        add(Item(shape: .text(string, origin: CGPoint(x: frame.minX + 2, y: frame.maxY - lineHeight), size: size),
                           color: color, width: settings.width))
         needsDisplay = true
     }
