@@ -25,12 +25,9 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
 
-        HotKeyCenter.shared.register(keyCode: kVK_ANSI_D, modifiers: controlKey | optionKey) { [weak self] in
-            self?.toggleDrawing()
-        }
-        HotKeyCenter.shared.register(keyCode: kVK_ANSI_G, modifiers: controlKey | optionKey) { [weak self] in
-            self?.toggleGhost()
-        }
+        NotificationCenter.default.addObserver(self, selector: #selector(registerHotKeys),
+                                               name: Shortcuts.didChange, object: nil)
+        registerHotKeys()
 
         let timer = Timer(timeInterval: 1.0 / 60, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
@@ -39,6 +36,24 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("--demo") { overlays.forEach { $0.canvas.loadDemo() } }
         if args.contains("--start") { startDrawing() } else { updateVisibility() }
+        if args.contains("--shortcuts") { openShortcuts() }
+    }
+
+    /// 단축키가 바뀌거나 설정 창에서 녹화를 시작·종료할 때마다 전역 단축키를 다시 건다.
+    @objc private func registerHotKeys() {
+        let center = HotKeyCenter.shared
+        center.unregisterAll()
+        guard !Shortcuts.shared.isRecording else { return }
+        if let combo = Shortcuts.shared.combo(for: .toggleDrawing) {
+            center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers) { [weak self] in
+                self?.toggleDrawing()
+            }
+        }
+        if let combo = Shortcuts.shared.combo(for: .toggleGhost) {
+            center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers) { [weak self] in
+                self?.toggleGhost()
+            }
+        }
     }
 
     @objc private func screensChanged() {
@@ -213,17 +228,17 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
 
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
-        func item(_ title: String, _ action: Selector, checked: Bool = false, key: String = "",
-                  mods: NSEvent.ModifierFlags = []) {
-            let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            entry.keyEquivalentModifierMask = mods
+        func item(_ title: String, _ action: Selector, checked: Bool = false, shortcut: ShortcutAction? = nil) {
+            var text = title
+            if let shortcut, let combo = Shortcuts.shared.combo(for: shortcut) { text += "   \(combo.display)" }
+            let entry = NSMenuItem(title: text, action: action, keyEquivalent: "")
             entry.target = self
             entry.state = checked ? .on : .off
             menu.addItem(entry)
         }
-        item(drawing ? "그리기 끝내기" : "그리기 시작", #selector(toggleDrawing), key: "d", mods: [.control, .option])
+        item(drawing ? "그리기 끝내기" : "그리기 시작", #selector(toggleDrawing), shortcut: .toggleDrawing)
         item("고스트 모드 (그림 유지 · 클릭 통과 · fn으로 그리기)", #selector(toggleGhost),
-             checked: settings.ghost, key: "g", mods: [.control, .option])
+             checked: settings.ghost, shortcut: .toggleGhost)
         menu.addItem(.separator())
         item("화이트보드", #selector(toggleWhiteboard), checked: settings.whiteboard)
         item("손전등", #selector(toggleFlashlight), checked: settings.flashlight)
@@ -233,6 +248,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         item("그림을 데스크톱에 PNG로 저장", #selector(saveAllScreens))
         menu.addItem(.separator())
         item("단축키 보기", #selector(showHelp))
+        item("단축키 설정…", #selector(openShortcuts))
         item("로그인 시 자동 실행", #selector(toggleLoginItem), checked: SMAppService.mainApp.status == .enabled)
         menu.addItem(.separator())
         item("종료", #selector(quit))
@@ -262,7 +278,16 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         }
     }
 
-    @objc private func showHelp() { showAlert("ScreenInk 단축키", AppController.helpText) }
+    @objc private func showHelp() { showAlert("ScreenInk 단축키", helpText()) }
+
+    private var shortcutsWindow: ShortcutsWindowController?
+
+    @objc private func openShortcuts() {
+        if shortcutsWindow == nil { shortcutsWindow = ShortcutsWindowController() }
+        NSApp.activate(ignoringOtherApps: true)
+        shortcutsWindow?.showWindow(nil)
+        shortcutsWindow?.window?.makeKeyAndOrderFront(nil)
+    }
 
     private func showAlert(_ title: String, _ message: String) {
         NSApp.activate(ignoringOtherApps: true)
@@ -272,24 +297,25 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         alert.runModal()
     }
 
-    static let helpText = """
-    어디서나
-      ⌃⌥D   그리기 켜기/끄기 (메뉴 막대 아이콘 왼쪽 클릭과 같음)
-      ⌃⌥G   고스트 모드: 그림은 남기고 클릭은 아래 앱으로. fn을 누른 채 그리기
-
-    그리기 중
-      P 펜 · L 선 · A 화살표 · R 사각형 · O 원 · T 텍스트 · E 지우개 · H 이동
-      1–8 색 · [ ] 굵기 · 스크롤로 굵기(지우개·손전등이면 크기)
-      ⌥ 누른 채 펜을 떼기   끝에 화살촉
-      ⌃⌥ 누른 채 드래그     지우개
-      Shift 드래그           45° 선 / 정사각형·정원
-      Shift만 탭 또는 F      손전등
-      ⌃1 … ⌃0               번호 배지
-      ⌘Z / ⇧⌘Z            실행 취소 / 다시
-      ⌘⌫                   이 화면 지우기
-      ⌘W                   화이트보드
-      ⌘C                   그림을 클립보드로 복사
-      ⌘S                   그림을 데스크톱에 PNG로 저장
-      Esc                  그리기 끝내기 (텍스트 입력 중이면 입력 취소)
-    """
+    private func helpText() -> String {
+        var lines: [String] = []
+        for section in ShortcutAction.sections {
+            lines.append(section.title)
+            for action in section.actions {
+                lines.append("  \(Shortcuts.shared.display(for: action))   \(action.title)")
+            }
+            lines.append("")
+        }
+        lines.append("고정 조작")
+        lines.append("  ⌥ 누른 채 펜 떼기   끝에 화살촉")
+        lines.append("  ⌃⌥ 누른 채 드래그   지우개")
+        lines.append("  Shift 드래그   45° 선 / 정사각형·정원")
+        lines.append("  Shift만 탭   손전등")
+        lines.append("  ⌃1 … ⌃0   번호 배지")
+        lines.append("  스크롤   굵기 (지우개·손전등이면 크기)")
+        lines.append("  고스트 모드에서 fn   누르는 동안 그리기")
+        lines.append("")
+        lines.append("바꾸려면 메뉴 → 단축키 설정…")
+        return lines.joined(separator: "\n")
+    }
 }

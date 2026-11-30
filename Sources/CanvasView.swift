@@ -275,42 +275,36 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     override func keyDown(with event: NSEvent) {
         shiftTap = false
-        let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        let code = event.keyCode
-
-        if code == 53 { // Esc
-            host?.exitDrawing()
+        if let action = Shortcuts.shared.action(for: event) {
+            perform(action)
             return
         }
-        if mods.contains(.command) {
-            switch code {
-            case 6: mods.contains(.shift) ? redo() : undo()  // Z
-            case 16: redo()                                  // Y
-            case 13: settings.whiteboard.toggle()            // W
-            case 8: copy(nil)                                // C
-            case 1: saveSnapshot()                           // S
-            case 51: clearAll()                              // Delete
-            default: break
-            }
-            return
-        }
-        if mods == .control, let n = CanvasView.digitKeys[code] {
+        let mods = event.modifierFlags.intersection(KeyCombo.relevant)
+        if mods == .control, let n = CanvasView.digitKeys[event.keyCode] {
             addBadge(n == 0 ? 10 : n)
-            return
         }
-        guard mods.isEmpty else { return }
-        if let n = CanvasView.digitKeys[code], (1...Settings.palette.count).contains(n) {
-            settings.colorIndex = n - 1
-            return
-        }
-        if let tool = Tool.allCases.first(where: { $0.keyCode == code }) {
+    }
+
+    private func perform(_ action: ShortcutAction) {
+        if let tool = action.tool {
             settings.tool = tool
             return
         }
-        switch code {
-        case 3: settings.flashlight.toggle()                            // F
-        case 33: settings.width = (settings.width - 1).clamped(1, 40)   // [
-        case 30: settings.width = (settings.width + 1).clamped(1, 40)   // ]
+        if let index = action.colorIndex {
+            settings.colorIndex = index
+            return
+        }
+        switch action {
+        case .flashlight: settings.flashlight.toggle()
+        case .widthDown: settings.width = (settings.width - 1).clamped(1, 40)
+        case .widthUp: settings.width = (settings.width + 1).clamped(1, 40)
+        case .whiteboard: settings.whiteboard.toggle()
+        case .undo: undo()
+        case .redo: redo()
+        case .clear: clearAll()
+        case .copy: copyDrawings()
+        case .save: saveSnapshot()
+        case .exit: host?.exitDrawing()
         default: break
         }
     }
@@ -441,7 +435,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         return (image, png)
     }
 
-    @objc func copy(_ sender: Any?) {
+    /// 메뉴의 copy: 셀렉터를 받지 않는다. 그래야 ⌘C를 다른 동작에 재지정해도 Edit 메뉴가 가로채지 않는다.
+    func copyDrawings() {
         guard !items.isEmpty, let result = render() else { return NSSound.beep() }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([result.image])

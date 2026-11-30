@@ -15,20 +15,6 @@ enum Tool: String, CaseIterable {
         case .hand: return "hand.raised"
         }
     }
-
-    /// 입력기(한글·영문)와 무관하게 동작하도록 문자 대신 물리 키 코드로 매핑한다.
-    var keyCode: UInt16 {
-        switch self {
-        case .pen: return 35      // P
-        case .line: return 37     // L
-        case .arrow: return 0     // A
-        case .rect: return 15     // R
-        case .ellipse: return 31  // O
-        case .text: return 17     // T
-        case .eraser: return 14   // E
-        case .hand: return 4      // H
-        }
-    }
 }
 
 @MainActor

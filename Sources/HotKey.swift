@@ -12,7 +12,7 @@ final class HotKeyCenter {
 
     func register(keyCode: Int, modifiers: Int, handler: @escaping () -> Void) {
         if !installed { install() }
-        let id = UInt32(handlers.count + 1)
+        let id = (handlers.keys.max() ?? 0) + 1
         handlers[id] = handler
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: OSType(0x53_49_4E_4B), id: id) // 'SINK'
@@ -22,6 +22,12 @@ final class HotKeyCenter {
         } else {
             NSLog("ScreenInk: hot key %d registration failed (%d)", keyCode, status)
         }
+    }
+
+    func unregisterAll() {
+        refs.forEach { UnregisterEventHotKey($0) }
+        refs.removeAll()
+        handlers.removeAll()
     }
 
     func fire(_ id: UInt32) { handlers[id]?() }
