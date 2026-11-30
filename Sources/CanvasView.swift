@@ -11,16 +11,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     weak var host: CanvasHost?
 
     private(set) var items: [Item] = []
-    /// 사라지는 잉크로 그린 것. 실행 취소·지우개·이동·내보내기 대상이 아니다.
-    private struct FadingEntry {
-        var item: Item
-        /// 펜 획이면 점마다 그린 시각. 그 밖의 그림은 nil이고 finishedAt 하나로 통째로 사라진다.
-        var times: [TimeInterval]?
-        var finishedAt: TimeInterval
-        var lastTime: TimeInterval { times?.last ?? finishedAt }
-    }
-    private var fading: [FadingEntry] = []
-    /// 사라지는 잉크로 지금 그리고 있는 펜 획의 점별 시각.
+    /// 레이저로 그린 획과 점마다 그린 시각. 실행 취소·지우개·이동·내보내기 대상이 아니다.
+    private var fading: [(item: Item, times: [TimeInterval])] = []
+    /// 레이저로 지금 그리고 있는 획의 점별 시각. 펜으로 그리는 중이면 비어 있다.
     private var currentTimes: [TimeInterval] = []
     var fadingCount: Int { fading.count }
     private var undoStack: [[Item]] = []
@@ -167,10 +160,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         dragStart = p
         lastDrag = p
         switch settings.tool {
-        case .pen:
+        case .pen, .laser:
             current = Item(shape: .stroke(points: [p], pressures: [pressure(event)], arrow: false),
                            color: settings.color, width: settings.width)
-            currentTimes = settings.fading ? [ProcessInfo.processInfo.systemUptime] : []
+            currentTimes = settings.tool == .laser ? [ProcessInfo.processInfo.systemUptime] : []
         case .line, .arrow, .rect, .ellipse:
             current = shapeItem(from: p, to: p, constrain: false)
         case .text:
@@ -195,7 +188,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             return
         }
         switch settings.tool {
-        case .pen:
+        case .pen, .laser:
             guard var item = current, case let .stroke(points, pressures, _) = item.shape else { return }
             if let last = points.last, hypot(last.x - p.x, last.y - p.y) < 0.8 { return }
             item.shape = .stroke(points: points + [p], pressures: pressures + [pressure(event)], arrow: false)
@@ -235,19 +228,18 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         default:
             break
         }
-        add(item, times: currentTimes)
+        if case let .stroke(points, _, _) = item.shape, !currentTimes.isEmpty, currentTimes.count == points.count {
+            fading.append((item, currentTimes))
+            needsDisplay = true
+        } else {
+            add(item)
+        }
     }
 
-    /// 새 그림을 남긴다. 사라지는 잉크가 켜져 있으면 실행 취소 기록 대신 사라질 목록에 넣는다.
-    private func add(_ item: Item, times: [TimeInterval] = []) {
-        if settings.fading {
-            var pointTimes: [TimeInterval]?
-            if case let .stroke(points, _, _) = item.shape, times.count == points.count { pointTimes = times }
-            fading.append(FadingEntry(item: item, times: pointTimes, finishedAt: ProcessInfo.processInfo.systemUptime))
-        } else {
-            pushUndo()
-            items.append(item)
-        }
+    /// 남는 그림을 추가한다. 실행 취소 기록에 들어간다.
+    private func add(_ item: Item) {
+        pushUndo()
+        items.append(item)
         needsDisplay = true
     }
 
@@ -317,22 +309,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     }
 
     private func drawFading() {
-        guard !fading.isEmpty, !exporting, let context = NSGraphicsContext.current?.cgContext else { return }
+        guard !fading.isEmpty, !exporting else { return }
         let now = ProcessInfo.processInfo.systemUptime
         for entry in fading {
-            if let times = entry.times {
-                drawFadingStroke(entry.item, times: times, now: now)
-                continue
-            }
-            let alpha = fadeAlpha(finishedAt: entry.finishedAt, now: now)
-            guard alpha > 0 else { continue }
-            // 획이 겹치는 부분이 더 진해지지 않도록 그림 하나를 한 레이어로 묶어 투명도를 준다.
-            context.saveGState()
-            context.setAlpha(alpha)
-            context.beginTransparencyLayer(auxiliaryInfo: nil)
-            entry.item.draw()
-            context.endTransparencyLayer()
-            context.restoreGState()
+            drawFadingStroke(entry.item, times: entry.times, now: now)
         }
     }
 
@@ -344,8 +324,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         guard !fading.isEmpty else { return }
         let limit = settings.fadeDelay + settings.fadeDuration
         let before = fading.count
-        fading.removeAll { now - $0.lastTime >= limit }
-        let anyFadingNow = fading.contains { now - ($0.times?.first ?? $0.finishedAt) > settings.fadeDelay }
+        fading.removeAll { now - ($0.times.last ?? 0) >= limit }
+        let anyFadingNow = fading.contains { now - ($0.times.first ?? 0) > settings.fadeDelay }
         if fading.count != before || anyFadingNow {
             needsDisplay = true
         }
@@ -428,7 +408,6 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         switch action {
         case .flashlight: settings.flashlight.toggle()
-        case .fading: settings.fading.toggle()
         case .pickColor: ColorEditor.shared.edit(slot: settings.colorIndex)
         case .widthDown: settings.width = (settings.width - 1).clamped(1, 40)
         case .widthUp: settings.width = (settings.width + 1).clamped(1, 40)

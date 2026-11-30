@@ -242,8 +242,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         item("화이트보드", #selector(toggleWhiteboard), checked: settings.whiteboard)
         item("손전등", #selector(toggleFlashlight), checked: settings.flashlight)
         item("커서 헤일로", #selector(toggleHalo), checked: settings.halo)
-        item("사라지는 잉크", #selector(toggleFading), checked: settings.fading, shortcut: .fading)
-        let timingItem = NSMenuItem(title: "사라지는 시간", action: nil, keyEquivalent: "")
+        let timingItem = NSMenuItem(title: "레이저가 사라지는 시간", action: nil, keyEquivalent: "")
         let timingMenu = NSMenu()
         let delaySlider = NSMenuItem()
         delaySlider.view = SliderMenuView(title: "흐려지기 전 대기", value: settings.fadeDelay,
@@ -297,7 +296,6 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc private func toggleWhiteboard() { settings.whiteboard.toggle() }
     @objc private func toggleFlashlight() { settings.flashlight.toggle() }
     @objc private func toggleHalo() { settings.halo.toggle() }
-    @objc private func toggleFading() { settings.fading.toggle() }
     @objc private func resetFadeTiming() {
         settings.fadeDelay = Settings.defaultFadeDelay
         settings.fadeDuration = Settings.defaultFadeDuration

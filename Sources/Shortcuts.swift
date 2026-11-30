@@ -74,13 +74,13 @@ struct KeyCombo: Codable, Hashable {
 
 enum ShortcutAction: String, CaseIterable {
     case toggleDrawing, toggleGhost
-    case pen, line, arrow, rect, ellipse, text, eraser, hand, flashlight, fading
+    case pen, laser, line, arrow, rect, ellipse, text, eraser, hand, flashlight
     case color1, color2, color3, color4, color5, color6, color7, color8
     case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, copy, save, exit
 
     static let sections: [(title: String, actions: [ShortcutAction])] = [
         ("어디서나", [.toggleDrawing, .toggleGhost]),
-        ("도구", [.pen, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight, .fading]),
+        ("도구", [.pen, .laser, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight]),
         ("색", [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
         ("편집", [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .copy, .save, .exit]),
     ]
@@ -100,6 +100,7 @@ enum ShortcutAction: String, CaseIterable {
         case .toggleDrawing: return "그리기 켜기/끄기"
         case .toggleGhost: return "고스트 모드"
         case .pen: return "펜"
+        case .laser: return "레이저 (스르륵 사라지는 펜)"
         case .line: return "선"
         case .arrow: return "화살표"
         case .rect: return "사각형"
@@ -108,7 +109,6 @@ enum ShortcutAction: String, CaseIterable {
         case .eraser: return "지우개"
         case .hand: return "이동"
         case .flashlight: return "손전등"
-        case .fading: return "사라지는 잉크"
         case .color1: return "색 1"
         case .color2: return "색 2"
         case .color3: return "색 3"
@@ -135,6 +135,7 @@ enum ShortcutAction: String, CaseIterable {
         case .toggleDrawing: return KeyCombo(kVK_ANSI_D, [.control, .option])
         case .toggleGhost: return KeyCombo(kVK_ANSI_G, [.control, .option])
         case .pen: return KeyCombo(kVK_ANSI_P)
+        case .laser: return KeyCombo(kVK_ANSI_V)
         case .line: return KeyCombo(kVK_ANSI_L)
         case .arrow: return KeyCombo(kVK_ANSI_A)
         case .rect: return KeyCombo(kVK_ANSI_R)
@@ -143,7 +144,6 @@ enum ShortcutAction: String, CaseIterable {
         case .eraser: return KeyCombo(kVK_ANSI_E)
         case .hand: return KeyCombo(kVK_ANSI_H)
         case .flashlight: return KeyCombo(kVK_ANSI_F)
-        case .fading: return KeyCombo(kVK_ANSI_V)
         case .color1: return KeyCombo(kVK_ANSI_1)
         case .color2: return KeyCombo(kVK_ANSI_2)
         case .color3: return KeyCombo(kVK_ANSI_3)
