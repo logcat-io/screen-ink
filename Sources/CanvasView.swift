@@ -12,7 +12,16 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     private(set) var items: [Item] = []
     /// 사라지는 잉크로 그린 것. 실행 취소·지우개·이동·내보내기 대상이 아니다.
-    private var fading: [(item: Item, finishedAt: TimeInterval)] = []
+    private struct FadingEntry {
+        var item: Item
+        /// 펜 획이면 점마다 그린 시각. 그 밖의 그림은 nil이고 finishedAt 하나로 통째로 사라진다.
+        var times: [TimeInterval]?
+        var finishedAt: TimeInterval
+        var lastTime: TimeInterval { times?.last ?? finishedAt }
+    }
+    private var fading: [FadingEntry] = []
+    /// 사라지는 잉크로 지금 그리고 있는 펜 획의 점별 시각.
+    private var currentTimes: [TimeInterval] = []
     var fadingCount: Int { fading.count }
     private var undoStack: [[Item]] = []
     private var redoStack: [[Item]] = []
@@ -89,7 +98,11 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         for item in items { item.draw() }
         drawFading()
-        current?.draw()
+        if let current, !currentTimes.isEmpty, !exporting {
+            drawFadingStroke(current, times: currentTimes, now: ProcessInfo.processInfo.systemUptime)
+        } else {
+            current?.draw()
+        }
         guard !exporting else { return }
         drawPointerDecorations()
     }
@@ -157,6 +170,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         case .pen:
             current = Item(shape: .stroke(points: [p], pressures: [pressure(event)], arrow: false),
                            color: settings.color, width: settings.width)
+            currentTimes = settings.fading ? [ProcessInfo.processInfo.systemUptime] : []
         case .line, .arrow, .rect, .ellipse:
             current = shapeItem(from: p, to: p, constrain: false)
         case .text:
@@ -186,6 +200,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             if let last = points.last, hypot(last.x - p.x, last.y - p.y) < 0.8 { return }
             item.shape = .stroke(points: points + [p], pressures: pressures + [pressure(event)], arrow: false)
             current = item
+            if !currentTimes.isEmpty { currentTimes.append(ProcessInfo.processInfo.systemUptime) }
         case .line, .arrow, .rect, .ellipse:
             current = shapeItem(from: dragStart, to: p, constrain: event.modifierFlags.contains(.shift))
         case .hand:
@@ -201,6 +216,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     override func mouseUp(with event: NSEvent) {
         defer {
             current = nil
+            currentTimes = []
             handIndex = nil
             erasing = false
             needsDisplay = true
@@ -219,13 +235,15 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         default:
             break
         }
-        add(item)
+        add(item, times: currentTimes)
     }
 
     /// 새 그림을 남긴다. 사라지는 잉크가 켜져 있으면 실행 취소 기록 대신 사라질 목록에 넣는다.
-    private func add(_ item: Item) {
+    private func add(_ item: Item, times: [TimeInterval] = []) {
         if settings.fading {
-            fading.append((item, ProcessInfo.processInfo.systemUptime))
+            var pointTimes: [TimeInterval]?
+            if case let .stroke(points, _, _) = item.shape, times.count == points.count { pointTimes = times }
+            fading.append(FadingEntry(item: item, times: pointTimes, finishedAt: ProcessInfo.processInfo.systemUptime))
         } else {
             pushUndo()
             items.append(item)
@@ -239,10 +257,73 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         return CGFloat(max(0, 1 - elapsed / Settings.fadeDuration))
     }
 
+    /// 점마다 시각이 있는 펜 획을 꼬리부터 흐리고 가늘게 그린다.
+    /// 같은 투명도 단계의 구간을 한 경로로 묶어 그려서, 구간 이음매마다 진한 점이 찍히지 않게 한다.
+    private func drawFadingStroke(_ item: Item, times: [TimeInterval], now: TimeInterval) {
+        guard case let .stroke(points, pressures, arrow) = item.shape, points.count == times.count,
+              let firstPoint = points.first else { return }
+        let steps: CGFloat = 16
+        func level(_ index: Int) -> CGFloat {
+            (fadeAlpha(finishedAt: times[index], now: now) * steps).rounded(.up) / steps
+        }
+        func strokeColor(_ alpha: CGFloat) -> NSColor {
+            item.color.withAlphaComponent(item.color.alphaComponent * alpha)
+        }
+        func width(_ alpha: CGFloat, _ pressure: CGFloat) -> CGFloat {
+            let base = pressures.allSatisfy({ $0 == 1 }) ? item.width : item.width * (0.2 + 0.8 * pressure)
+            return max(0.5, base * (0.35 + 0.65 * alpha))
+        }
+        if points.count == 1 {
+            let alpha = level(0)
+            guard alpha > 0 else { return }
+            let w = width(alpha, pressures[0])
+            strokeColor(alpha).setFill()
+            NSBezierPath(ovalIn: CGRect(x: firstPoint.x - w / 2, y: firstPoint.y - w / 2, width: w, height: w)).fill()
+            return
+        }
+        var start = 0
+        while start < points.count - 1 {
+            let alpha = level(start + 1)
+            var end = start + 1
+            while end + 1 < points.count, level(end + 1) == alpha { end += 1 }
+            if alpha > 0 {
+                let path = NSBezierPath()
+                path.move(to: points[start])
+                for i in (start + 1)...end { path.line(to: points[i]) }
+                let pressure = pressures[start...end].reduce(0, +) / CGFloat(end - start + 1)
+                let w = width(alpha, pressure)
+                Item.style(path, w)
+                // 구간 끝을 둥글게 하면 이웃 구간과 겹친 자리가 진해진다. 이음매는 평평하게 두고 획 양 끝만 둥글게 찍는다.
+                path.lineCapStyle = .butt
+                let color = strokeColor(alpha)
+                color.setStroke()
+                path.stroke()
+                color.setFill()
+                for endpoint in [start, end] where endpoint == 0 || endpoint == points.count - 1 {
+                    let p = points[endpoint]
+                    NSBezierPath(ovalIn: CGRect(x: p.x - w / 2, y: p.y - w / 2, width: w, height: w)).fill()
+                }
+            }
+            start = end
+        }
+        let headAlpha = level(points.count - 1)
+        if arrow, headAlpha > 0 {
+            let color = strokeColor(headAlpha)
+            color.setFill()
+            color.setStroke()
+            Item.drawArrowHead(from: Item.point(in: points, before: max(12, item.width * 3)),
+                               to: points[points.count - 1], width: item.width)
+        }
+    }
+
     private func drawFading() {
         guard !fading.isEmpty, !exporting, let context = NSGraphicsContext.current?.cgContext else { return }
         let now = ProcessInfo.processInfo.systemUptime
         for entry in fading {
+            if let times = entry.times {
+                drawFadingStroke(entry.item, times: times, now: now)
+                continue
+            }
             let alpha = fadeAlpha(finishedAt: entry.finishedAt, now: now)
             guard alpha > 0 else { continue }
             // 획이 겹치는 부분이 더 진해지지 않도록 그림 하나를 한 레이어로 묶어 투명도를 준다.
@@ -257,12 +338,15 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     /// AppController의 60Hz 타이머가 부른다. 다 사라진 것은 버리고, 사라지는 중이면 다시 그린다.
     func advanceFading() {
-        guard !fading.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        // 그리는 중인 획도 꼬리가 사라지므로, 마우스를 멈추고 있어도 계속 다시 그린다.
+        if let first = currentTimes.first, now - first > settings.fadeDelay { needsDisplay = true }
+        guard !fading.isEmpty else { return }
         let limit = settings.fadeDelay + Settings.fadeDuration
         let before = fading.count
-        fading.removeAll { now - $0.finishedAt >= limit }
-        if fading.count != before || fading.contains(where: { now - $0.finishedAt > settings.fadeDelay }) {
+        fading.removeAll { now - $0.lastTime >= limit }
+        let anyFadingNow = fading.contains { now - ($0.times?.first ?? $0.finishedAt) > settings.fadeDelay }
+        if fading.count != before || anyFadingNow {
             needsDisplay = true
         }
     }
