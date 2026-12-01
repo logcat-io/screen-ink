@@ -134,6 +134,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         guard drawing else { return }
         overlays.forEach { $0.canvas.commitText() }
         drawing = false
+        // 손전등은 그리기 모드의 도구다. 헤일로와 달리 그리기를 끝내면 같이 끈다.
+        settings.flashlight = false
         updateVisibility()
         // 고스트 모드면 그리기를 끝내도 그림이 남는다. 모르고 켜 둔 사람은 "안 지워진다"고 느끼니 이유와 끄는 법을 알려 준다.
         if settings.ghost, overlays.contains(where: { !$0.canvas.items.isEmpty }) {

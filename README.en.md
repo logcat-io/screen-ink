@@ -113,7 +113,7 @@ The tool panel lays the tools out two to a row. Hover over an icon to see its na
 | `T` | Text | Type where you click. `↩` confirms, `Esc` cancels |
 | `E` | Eraser | Removes any drawing it touches, whole |
 | `H` | Move | Drag a drawing to a new spot |
-| `F` | Flashlight | Darkens everything except the area around the cursor |
+| `F` | Flashlight | Darkens everything except the area around the cursor. It works only in drawing mode and turns off when you stop drawing |
 | `C` | Cursor halo | Puts a yellow ring around the cursor. It stays when you stop drawing |
 
 ### Modifiers that work with any tool

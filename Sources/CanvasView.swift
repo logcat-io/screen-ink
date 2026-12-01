@@ -146,9 +146,12 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         drawPointerDecorations()
     }
 
+    /// 손전등은 그리는 동안에만 화면을 어둡게 한다. 고스트 모드로 그림만 남아 있을 때는 클릭이 아래 앱으로 가므로 가리지 않는다.
+    private var flashlightVisible: Bool { settings.flashlight && drawingActive }
+
     private func drawPointerDecorations() {
         guard let m = mouse else {
-            if settings.flashlight {
+            if flashlightVisible {
                 NSColor(white: 0, alpha: 0.65).setFill()
                 bounds.fill(using: .sourceOver)
             }
@@ -167,7 +170,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             drawSizeHint(at: m)
         }
         if settings.halo { drawHalo(at: m) }
-        if settings.flashlight {
+        if flashlightVisible {
             let r = settings.flashlightRadius
             let shade = NSBezierPath(rect: bounds)
             shade.appendOval(in: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2))
