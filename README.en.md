@@ -215,7 +215,7 @@ Pick these under 레이저 꾸미기 (laser styling) in the settings panel. The 
 
   Code and 0·1 glyphs sit on a faint glow of the opposite brightness, and stars, snow and sparkles on a faint shade, so they show on a white screen too.
 
-Each stroke keeps the style it started with. If you change the settings, strokes already on screen fade out unchanged.
+A stroke's color and neon glow are fixed when you start drawing it. If you change the settings, strokes already on screen fade out unchanged. Transparency applies right away, even to particles that are already falling.
 
 Laser strokes don't go into undo history. The eraser and the move tool can't grab them, and `⌘C`/`⌘S` leave them out. `⌘⌫` clears whatever is still fading. Numbered badges (`⌃1`–`⌃0`) you stamp with the laser selected stay on screen.
 

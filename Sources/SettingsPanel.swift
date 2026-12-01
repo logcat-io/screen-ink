@@ -8,6 +8,7 @@ import SwiftUI
 final class SettingsPanel: NSPanel {
     private let model: SettingsModel
     private let hosting: NSHostingView<SettingsView>
+    private let scroll = NSScrollView()
     private var monitors: [Any] = []
     /// 연 시각. 여는 클릭이 남긴 이벤트(같은 클릭의 mouseUp, 중복 action)에 바로 닫히지 않게 쓴다.
     private var shownAt: TimeInterval = 0
@@ -27,9 +28,16 @@ final class SettingsPanel: NSPanel {
         effect.state = .active
         effect.blendingMode = .behindWindow
         effect.maskImage = SettingsPanel.roundedMask(radius: 14)
-        hosting.frame = effect.bounds
-        hosting.autoresizingMask = [.width, .height]
-        effect.addSubview(hosting)
+        // 화면이 패널보다 낮으면(작은 노트북·확대 해상도) 잘리지 않고 스크롤되게 스크롤 뷰에 담는다.
+        scroll.frame = effect.bounds
+        scroll.autoresizingMask = [.width, .height]
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        hosting.frame = CGRect(origin: .zero, size: size)
+        scroll.documentView = hosting
+        effect.addSubview(scroll)
         contentView = effect
 
         isOpaque = false
@@ -48,10 +56,13 @@ final class SettingsPanel: NSPanel {
     func show(anchor: CGRect, below: Bool) {
         model.refresh()
         hosting.layoutSubtreeIfNeeded()
-        setContentSize(hosting.fittingSize)
-        let size = frame.size
+        let content = hosting.fittingSize
         let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main
-        let area = screen?.visibleFrame ?? CGRect(origin: .zero, size: size)
+        let area = screen?.visibleFrame ?? CGRect(origin: .zero, size: content)
+        hosting.setFrameSize(content)
+        setContentSize(CGSize(width: content.width, height: min(content.height, area.height - 16)))
+        scroll.documentView?.scroll(.zero)
+        let size = frame.size
 
         var origin: CGPoint
         if below {
