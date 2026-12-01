@@ -138,7 +138,7 @@ You can't rebind these.
 | `⇧⌘⌫` | Clear every screen |
 | `⌘W` | Whiteboard. Draw on a white background |
 | `⌘C` | Copy the drawing to the clipboard |
-| `⌘S` | Save the drawing to the Desktop as `ScreenInk <date> <time>.png` |
+| `⌘S` | Save the drawing to the Desktop as `ScreenInk <date> <time>.png`. A note in the bottom-right corner offers to show it in Finder |
 | `⌘I` | Change the current color in the color panel |
 | `⌘,` | Open the settings panel next to the tool panel |
 | `Esc` | Leave drawing mode |
@@ -190,7 +190,7 @@ The halo puts a yellow ring around the cursor so viewers can follow it in a pres
 
 ## Laser
 
-Use the laser to point at something during a talk and let it disappear. Pick it with `V` or the button right under the pen in the tool panel. Like any other tool, only one can be active. Switch back to the pen or a shape and what you draw stays.
+Use the laser to point at something during a talk and let it disappear. Pick it with `V` or the button to the right of the pen in the tool panel. Like any other tool, only one can be active. Switch back to the pen or a shape and what you draw stays.
 
 Each part of a laser stroke starts fading 0.25 s after you draw it and thins out over 0.3 s. The app times each point separately, so while you keep drawing, the oldest part of the tail fades first. If you move fast and the points spread out, the laser joins them with a smooth curve through every point instead of straight segments. It uses the current color and width, like the pen, and adding `⌥` when you lift gives it an arrowhead.
 

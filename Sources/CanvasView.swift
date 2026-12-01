@@ -6,6 +6,8 @@ protocol CanvasHost: AnyObject {
     func canvasWantsKey(_ canvas: CanvasView)
     func toggleSettingsFromPanel()
     func clearAllScreens()
+    /// ⌘S: 이 화면을 저장하고 설정 패널의 일괄 저장과 같은 안내(Finder 보기·실패 이유)를 띄운다.
+    func saveScreen(_ canvas: CanvasView)
 }
 
 /// 화면 하나를 덮는 투명 캔버스. 그림·입력·실행 취소·내보내기를 맡는다.
@@ -573,7 +575,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         case .redo: redo()
         case .clear: clearAll()
         case .copy: copyDrawings()
-        case .save: saveSnapshot()
+        case .save: if let host { host.saveScreen(self) } else { saveSnapshot() }
         case .exit: host?.exitDrawing()
         default: break
         }

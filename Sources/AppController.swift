@@ -383,6 +383,26 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
             let success = saved.isEmpty ? "" : "\(saved.count)개 화면은 바탕화면에 저장했어.\n\n"
             showAlert(saved.isEmpty ? "그림을 저장하지 못했어" : "일부 그림을 저장하지 못했어", success + failures.joined(separator: "\n"))
         }
+        presentSaved(saved)
+    }
+
+    /// 그리는 중 ⌘S. 그 화면만 저장한다.
+    func saveScreen(_ canvas: CanvasView) {
+        canvas.commitText()
+        guard !canvas.items.isEmpty else {
+            canvas.showHint("저장할 그림이 없어")
+            NSSound.beep()
+            return
+        }
+        if let url = canvas.saveSnapshot() {
+            presentSaved([url])
+        } else {
+            showAlert("그림을 저장하지 못했어", canvas.lastSnapshotError?.localizedDescription ?? "알 수 없는 오류")
+        }
+    }
+
+    /// 저장한 파일을 알린다. 그리는 중이면 비모달 안내로, 아니면 Finder에서 바로 보여 준다.
+    private func presentSaved(_ saved: [URL]) {
         guard !saved.isEmpty else { return }
         if drawing || settings.ghost {
             settingsPanel?.hide()
