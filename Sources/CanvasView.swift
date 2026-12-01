@@ -6,6 +6,8 @@ protocol CanvasHost: AnyObject {
     func canvasWantsKey(_ canvas: CanvasView)
     func toggleSettingsFromPanel()
     func clearAllScreens()
+    /// 스크롤을 아래 앱으로 넘긴다(⌥ 없이 스크롤했을 때).
+    func passScroll(from canvas: CanvasView)
     /// ⌘S: 이 화면을 저장하고 설정 패널의 일괄 저장과 같은 안내(Finder 보기·실패 이유)를 띄운다.
     func saveScreen(_ canvas: CanvasView)
 }
@@ -71,7 +73,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         didSet { if showsDrawings != oldValue { needsDisplay = true } }
     }
 
-    /// 입력을 받는 상태(그리기 모드 또는 고스트 모드에서 fn을 누른 동안).
+    /// 입력을 받는 상태(그리기 모드 또는 고스트 모드에서 fn·⌃를 누른 동안).
     var drawingActive = false {
         didSet {
             guard drawingActive != oldValue else { return }
@@ -453,8 +455,15 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
     }
 
+    /// 그냥 스크롤은 아래 앱으로 넘겨서 레이저로 가리키며 문서를 내릴 수 있게 한다. ⌥+스크롤은 굵기·크기 조절.
     override func scrollWheel(with event: NSEvent) {
-        let step = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.1 : 1)
+        guard event.modifierFlags.contains(.option) else {
+            if let host { host.passScroll(from: self) }
+            return
+        }
+        // ⌥를 누르면 macOS가 가로 스크롤로 바꿔 보내는 마우스가 있어 두 축 중 큰 쪽을 쓴다.
+        let raw = abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) ? event.scrollingDeltaY : event.scrollingDeltaX
+        let step = raw * (event.hasPreciseScrollingDeltas ? 0.1 : 1)
         guard step != 0 else { return }
         if settings.flashlight {
             settings.flashlightRadius = (settings.flashlightRadius + step * 4).clamped(30, 800)

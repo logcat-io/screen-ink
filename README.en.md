@@ -19,7 +19,8 @@ Draw pens, arrows, shapes and text over whatever is on screen while you present 
 - **Drawing**: pen, highlighter, line, arrow, rectangle, rounded rectangle, circle, ellipse, text and numbered badges. Rectangles and circles can be translucent or solid filled. Eraser, move tool and 200 undo steps per screen
 - **Laser**: a pen whose tail fades 0.25 s after you draw it. Ten gradients like aurora, champagne, rose gold, black & white and terminal green, adjustable transparency, neon glow, and falling stars, snow, sparkles, code symbols or 0s and 1s
 - **Presenting**: flashlight (only the area around the cursor stays lit), cursor halo (a yellow ring around the cursor, even with drawing off), whiteboard
-- **Ghost mode**: drawings stay on screen while clicks pass through to the app underneath. Hold `fn` to draw again
+- **Ghost mode**: drawings stay on screen while clicks pass through to the app underneath. Hold `fn` or `⌃` (Control) to draw again
+- **Scroll while drawing**: in drawing mode, scrolling still goes to the app underneath, so you can point with the laser while you scroll a document
 - **Colors**: an 8-slot palette, per-slot transparency, 8 preset palettes
 - **Shortcuts**: you can rebind every action. Keys are stored by physical position, so they work under any input source
 - **Export**: copy or save only what you drew, as a transparent PNG. After saving you can jump straight to the file in Finder
@@ -127,7 +128,8 @@ You can't rebind these.
 - With the move tool you can grab a translucent or solid shape anywhere inside it.
 - Tap `Shift` alone to toggle the flashlight.
 - Press `⌃1` through `⌃0` to stamp numbered badges 1–10 at the cursor.
-- Scroll to change the current tool's width (1–40, or 6–80 for the highlighter). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius. The −/+ buttons in the tool panel work the same way.
+- Plain scrolling scrolls the app underneath. The drawing layer lets the mouse through while you scroll and takes drawing input again 0.35 s after you stop, so you can point with the laser while you scroll a document or move through slides. The first scroll step goes to the drawing layer to switch it over.
+- Scroll with `⌥` held to change the current tool's width (1–40, or 6–80 for the highlighter). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius. The −/+ buttons in the tool panel work the same way.
 
 ### Editing
 
@@ -160,12 +162,12 @@ The halo and laser styling keys show the new value next to the cursor for a mome
 
 ### When to use it
 
-Use it when you need to keep working in an app while you explain something. Say you're sharing your screen: you circle a button ("click this"), then actually click it and scroll, and the circle stays put. In plain drawing mode the transparent layer blocks the app underneath, and leaving drawing mode hides your drawings. Ghost mode sits between the two.
+Use it when you need to keep working in an app while you explain something. Say you're sharing your screen: you circle a button ("click this"), then actually click it, and the circle stays put. In plain drawing mode the transparent layer blocks clicks on the app underneath (scrolling still works), and leaving drawing mode hides your drawings. Ghost mode sits between the two.
 
 1. Press `⌃⌥D` to start drawing and circle the button.
 2. Press `⌃⌥G` to turn on ghost mode.
 3. Press `Esc` to leave drawing mode. The circle stays and the app takes clicks as usual.
-4. To add more, hold `fn` and drag.
+4. To add more, hold `fn` or `⌃` (Control) and drag.
 5. When you're done, press `⌃⌥G` again. Your drawings hide. To delete them, press `⌘⌫` in drawing mode.
 
 Drawings stick to a fixed spot on the screen. If you scroll the app underneath, they don't move with it.
@@ -176,7 +178,7 @@ Drawings stick to a fixed spot on the screen. If you scroll the app underneath, 
 
 Turning on ghost mode by itself doesn't let you draw, because your clicks go to the app underneath. You have two ways to draw:
 
-- Hold `fn` (🌐) and drag. The canvas takes input only while you hold it. If you let go of `fn` mid-stroke, the stroke continues until you release the mouse button.
+- Hold `fn` (🌐) or `⌃` (Control) and drag. External keyboards often don't send `fn` to macOS; use `⌃` with those. Add `⌥` to erase instead. The canvas takes input only while you hold the key. If you let go of the key mid-stroke, the stroke continues until you release the mouse button.
 - Press `⌃⌥D` to enter drawing mode, draw, then press `Esc`. Ghost mode is still on, so your drawings stay.
 
 When you turn on ghost mode, a short version of these instructions appears next to the cursor for 3 seconds. If you leave drawing mode with ghost mode on, a note explains why your drawings stay and which key clears them. Ghost mode survives a relaunch, so if drawings won't go away, check the menu bar icon for a dot.

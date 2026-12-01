@@ -86,7 +86,7 @@ private struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 15) {
                 feature("eye.slash", title: "그림을 남기는 고스트 모드", action: .toggleGhost,
-                        detail: "그림은 남기고 아래 앱을 조작해. fn을 누른 동안은 다시 그릴 수 있어.")
+                        detail: "그림은 남기고 아래 앱을 조작해. fn이나 ⌃(Control)를 누른 동안은 다시 그릴 수 있어.")
                 feature("circle.dashed", title: "커서를 보여 주는 헤일로", action: .haloAnywhere,
                         detail: "그리기를 꺼도 커서에 노란 원이 따라와.")
             }

@@ -228,14 +228,14 @@ struct SettingsView: View {
 
     private var status: String {
         if model.drawing { return "그리는 중" }
-        return s.ghost ? "고스트 모드 · fn 누르고 그리기" : "쉬는 중"
+        return s.ghost ? "고스트 모드 · fn이나 ⌃ 누르고 그리기" : "쉬는 중"
     }
 
     /// 화면 토글 네 개. 아이콘·이름·단축키를 세로로 쌓은 타일이라 이름이 길어도 줄이 바뀌지 않는다.
     private var screenChips: some View {
         HStack(spacing: 8) {
             ModeTile(title: "고스트 모드", symbol: "eye.slash", shortcut: model.shortcut(.toggleGhost), isOn: s.ghost,
-                     help: "그리기를 끝내도 그림을 화면에 남긴다. 클릭은 아래 앱으로 통과하고, fn을 누른 동안만 그린다") {
+                     help: "그리기를 끝내도 그림을 화면에 남긴다. 클릭은 아래 앱으로 통과하고, fn이나 ⌃(Control)를 누른 동안만 그린다") {
                 model.controller?.toggleGhost()
             }
             ModeTile(title: "화이트보드", symbol: "rectangle.inset.filled", shortcut: model.shortcut(.whiteboard), isOn: s.whiteboard,
@@ -335,7 +335,7 @@ struct SettingsView: View {
                              active: s.tool.widthGroup == group) { s.setWidth($0, for: group) }
                 }
             }
-            .help("도구마다 굵기를 따로 기억한다. 그리는 중엔 − / + 키나 스크롤로 지금 도구의 굵기만 바뀐다")
+            .help("도구마다 굵기를 따로 기억한다. 그리는 중엔 − / + 키나 ⌥+스크롤로 지금 도구의 굵기만 바뀐다. 그냥 스크롤은 아래 앱으로 간다")
             HStack(spacing: 8) {
                 Text("도형 채우기")
                 Spacer(minLength: 4)

@@ -140,7 +140,7 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         }
 
         let fixed = NSTextField(wrappingLabelWithString:
-            "바꿀 수 없는 조작: ⌥ 누른 채 펜 떼기(화살촉) · ⌃⌥ 드래그(지우개) · Shift만 탭(손전등) · Shift 드래그(각도·비율 고정) · ⌃1–⌃0(번호 배지) · 고스트 모드에서 fn(그리기)")
+            "바꿀 수 없는 조작: ⌥ 누른 채 펜 떼기(화살촉) · ⌃⌥ 드래그(지우개) · Shift만 탭(손전등) · Shift 드래그(각도·비율 고정) · ⌃1–⌃0(번호 배지) · ⌥+스크롤(굵기) · 고스트 모드에서 fn·⌃(그리기)")
         fixed.textColor = .secondaryLabelColor
         fixed.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         fixed.preferredMaxLayoutWidth = 370
