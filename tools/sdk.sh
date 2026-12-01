@@ -4,11 +4,11 @@ if [[ -z "${SDKROOT:-}" ]]; then
   compiler=$(swiftc --version 2>&1 | sed -nE 's/.*Apple Swift version ([0-9]+\.[0-9]+).*/\1/p' | head -1)
   sdk_dir="$(xcode-select -p)/SDKs"
   [[ -d "$sdk_dir" ]] || sdk_dir="$(xcode-select -p)/Platforms/MacOSX.platform/Developer/SDKs"
-  for sdk in $(ls -d "$sdk_dir"/MacOSX[0-9]*.sdk 2>/dev/null | sort -V -r); do
+  while IFS= read -r sdk; do
     iface=$(ls "$sdk"/usr/lib/swift/Swift.swiftmodule/*.swiftinterface 2>/dev/null | head -1)
     [[ -n "$iface" ]] || continue
     built=$(sed -nE 's/^\/\/ swift-compiler-version: Apple Swift version ([0-9]+\.[0-9]+).*/\1/p' "$iface" | head -1)
     if [[ "$built" == "$compiler" ]]; then export SDKROOT="$sdk"; break; fi
-  done
+  done < <(find "$sdk_dir" -maxdepth 1 -name 'MacOSX[0-9]*.sdk' -print | sort -V -r)
 fi
 echo "SDK: ${SDKROOT:-default}"
