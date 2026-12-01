@@ -156,12 +156,13 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            screenChips
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 12) {
-                    screenCard
+                    laserLookCard
                     laserCard
                 }
-                .frame(width: 270)
+                .frame(width: 290)
                 VStack(spacing: 12) {
                     penCard
                     paletteCard
@@ -206,20 +207,74 @@ struct SettingsView: View {
         return s.ghost ? "고스트 모드 · fn 누르고 그리기" : "쉬는 중"
     }
 
-    private var screenCard: some View {
-        Card("화면", symbol: "display") {
-            ToggleRow(title: "고스트 모드", symbol: "eye.slash", detail: "그림 유지 · 클릭 통과",
-                      shortcut: model.shortcut(.toggleGhost), isOn: s.ghost) { model.controller?.toggleGhost() }
-            ToggleRow(title: "화이트보드", symbol: "rectangle.inset.filled",
-                      shortcut: model.shortcut(.whiteboard), isOn: s.whiteboard) { s.whiteboard.toggle() }
-            ToggleRow(title: "손전등", symbol: "flashlight.on.fill", detail: "Shift만 탭해도 켜짐",
-                      shortcut: model.shortcut(.flashlight), isOn: s.flashlight) { s.flashlight.toggle() }
-            ToggleRow(title: "커서 헤일로", symbol: "circle.dashed", isOn: s.halo) { s.halo.toggle() }
+    /// 화면 토글 네 개를 한 줄 칩으로. 켜져 있으면 강조색으로 채운다.
+    private var screenChips: some View {
+        HStack(spacing: 8) {
+            Chip(title: "고스트 모드", symbol: "eye.slash", shortcut: model.shortcut(.toggleGhost), isOn: s.ghost,
+                 help: "그림은 남기고 클릭은 아래 앱으로 통과. fn을 누른 동안만 그린다") { model.controller?.toggleGhost() }
+            Chip(title: "화이트보드", symbol: "rectangle.inset.filled", shortcut: model.shortcut(.whiteboard), isOn: s.whiteboard,
+                 help: "흰 바탕을 깔고 그 위에 그린다") { s.whiteboard.toggle() }
+            Chip(title: "손전등", symbol: "flashlight.on.fill", shortcut: model.shortcut(.flashlight), isOn: s.flashlight,
+                 help: "커서 주변만 밝게. Shift만 톡 눌러도 켜고 끈다") { s.flashlight.toggle() }
+            Chip(title: "커서 헤일로", symbol: "circle.dashed", shortcut: nil, isOn: s.halo,
+                 help: "커서 둘레에 노란 원을 띄운다") { s.halo.toggle() }
         }
     }
 
+    private var laserLookCard: some View {
+        Card("레이저 꾸미기", symbol: "wand.and.stars") {
+            LaserPreview(gradient: LaserGradient.find(s.laserGradient), solid: s.color, width: s.width,
+                         opacity: s.laserOpacity, glow: s.laserGlow, effect: s.laserEffect)
+                .frame(height: 44)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 8) {
+                ForEach(LaserGradient.all, id: \.id) { gradient in
+                    let selected = s.laserGradient == gradient.id
+                    Button {
+                        s.laserGradient = gradient.id
+                    } label: {
+                        VStack(spacing: 4) {
+                            Capsule()
+                                .fill(fill(for: gradient))
+                                .frame(height: 14)
+                                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.15)))
+                                .padding(3)
+                                .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+                            Text(gradient.name)
+                                .font(.system(size: 10, weight: selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            SliderRow(title: "투명도", value: 1 - s.laserOpacity, range: 0...0.8,
+                      format: { "\(Int(($0 * 100).rounded()))%" }) { s.laserOpacity = 1 - ($0 * 20).rounded() / 20 }
+            ToggleRow(title: "네온 글로우", symbol: "sun.max", detail: "어두운 화면에서 빛나 보이게",
+                      isOn: s.laserGlow) { s.laserGlow.toggle() }
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").frame(width: 18).foregroundStyle(Color.secondary)
+                Text("효과")
+                Spacer(minLength: 4)
+                Picker("", selection: Binding(get: { s.laserEffect }, set: { s.laserEffect = $0 })) {
+                    ForEach(LaserEffect.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 190)
+            }
+        }
+    }
+
+    private func fill(for gradient: LaserGradient) -> AnyShapeStyle {
+        if gradient.isSolid { return AnyShapeStyle(Color(nsColor: s.color)) }
+        return AnyShapeStyle(LinearGradient(colors: gradient.colors.map { Color(nsColor: $0) },
+                                            startPoint: .leading, endPoint: .trailing))
+    }
+
     private var laserCard: some View {
-        Card("레이저가 사라지는 시간", symbol: "laser.burst", stretch: true) {
+        Card("레이저가 사라지는 시간", symbol: "timer", stretch: true) {
             SliderRow(title: "흐려지기 전 대기", value: s.fadeDelay, range: Settings.fadeDelayRange,
                       format: SettingsPanel.seconds) { s.fadeDelay = ($0 / 0.05).rounded() * 0.05 }
             SliderRow(title: "흐려지는 시간", value: s.fadeDuration, range: Settings.fadeDurationRange,
@@ -444,5 +499,107 @@ private struct PillButtonStyle: ButtonStyle {
             .padding(.vertical, 7)
             .background(Capsule().fill(active ? Color(nsColor: .systemRed) : Color.accentColor))
             .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+private struct Chip: View {
+    let title: String
+    let symbol: String
+    let shortcut: String?
+    let isOn: Bool
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                Text(title)
+                if let shortcut {
+                    Text(shortcut).font(.system(size: 10, weight: .medium, design: .rounded)).opacity(0.65)
+                }
+            }
+            .font(.system(size: 12, weight: isOn ? .semibold : .regular))
+            .foregroundStyle(isOn ? Color.white : Color.primary)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .background(Capsule().fill(isOn ? Color.accentColor : Color.primary.opacity(0.06)))
+            .overlay(Capsule().strokeBorder(isOn ? Color.clear : Color.primary.opacity(0.1)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+/// 레이저 꾸미기 미리보기: 어두운 칸에 물결 한 줄과 효과 장식 몇 개.
+private struct LaserPreview: View {
+    let gradient: LaserGradient
+    let solid: NSColor
+    let width: CGFloat
+    let opacity: Double
+    let glow: Bool
+    let effect: LaserEffect
+
+    var body: some View {
+        Canvas { context, size in
+            let w = min(max(width, 3), 10)
+            var wave = Path()
+            let inset: CGFloat = 16
+            for k in 0...60 {
+                let x = inset + (size.width - inset * 2) * CGFloat(k) / 60
+                let y = size.height * 0.42 + sin(CGFloat(k) / 60 * .pi * 3) * size.height * 0.2
+                if k == 0 { wave.move(to: CGPoint(x: x, y: y)) } else { wave.addLine(to: CGPoint(x: x, y: y)) }
+            }
+            let shading: GraphicsContext.Shading = gradient.isSolid
+                ? .color(Color(nsColor: solid))
+                : .linearGradient(Gradient(colors: gradient.colors.map { Color(nsColor: $0) }),
+                                  startPoint: CGPoint(x: inset, y: 0), endPoint: CGPoint(x: size.width - inset, y: 0))
+            var layer = context
+            layer.opacity = opacity
+            if glow {
+                var halo = layer
+                halo.opacity = opacity * 0.28
+                halo.stroke(wave, with: shading, style: StrokeStyle(lineWidth: w * 2.8, lineCap: .round, lineJoin: .round))
+            }
+            layer.stroke(wave, with: shading, style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+            if glow {
+                layer.stroke(wave, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: w * 0.3, lineCap: .round))
+            }
+            // 장식은 위치를 고정해서 그린다(미리보기라 움직이지 않는다).
+            let spots: [(CGFloat, CGFloat, CGFloat)] = [(0.12, 0.75, 1), (0.27, 0.9, 0.7), (0.4, 0.68, 0.85), (0.55, 0.88, 1),
+                                                        (0.68, 0.72, 0.75), (0.8, 0.92, 0.9), (0.9, 0.7, 0.7)]
+            for (i, spot) in spots.enumerated() {
+                let c = CGPoint(x: size.width * spot.0, y: size.height * spot.1)
+                let tint = gradient.isSolid ? Color(nsColor: solid)
+                    : Color(nsColor: gradient.color(at: CGFloat(i) / CGFloat(spots.count), fallback: solid))
+                switch effect {
+                case .none:
+                    break
+                case .stars:
+                    layer.fill(star(5, outer: 5.5 * spot.2, inner: 2.4 * spot.2, at: c, angle: CGFloat(i)), with: .color(tint))
+                case .snow:
+                    let r = 2.6 * spot.2
+                    let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+                    layer.fill(dot, with: .color(Color(red: 0.93, green: 0.97, blue: 1)))
+                case .sparkles:
+                    layer.fill(star(4, outer: 5 * spot.2, inner: 1.2 * spot.2, at: c, angle: 0), with: .color(tint))
+                }
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: 0.12)))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private func star(_ points: Int, outer: CGFloat, inner: CGFloat, at c: CGPoint, angle: CGFloat) -> Path {
+        var path = Path()
+        for k in 0..<(points * 2) {
+            let r = k.isMultiple(of: 2) ? outer : inner
+            let a = angle + CGFloat(k) * .pi / CGFloat(points) - .pi / 2
+            let p = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
+            if k == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        }
+        path.closeSubpath()
+        return path
     }
 }

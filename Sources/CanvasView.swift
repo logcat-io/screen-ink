@@ -12,9 +12,17 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     private(set) var items: [Item] = []
     /// 레이저로 그린 획과 점마다 그린 시각. 실행 취소·지우개·이동·내보내기 대상이 아니다.
-    private var fading: [(item: Item, times: [TimeInterval])] = []
+    private var fading: [(item: Item, times: [TimeInterval], look: LaserLook)] = []
+    /// 지금 긋는 레이저 획의 꾸밈. 누르는 순간 정해서, 설정을 바꿔도 이미 그은 획은 그대로다.
+    private var currentLook = LaserLook.current
     /// 레이저로 지금 그리고 있는 획의 점별 시각. 펜으로 그리는 중이면 비어 있다.
     private var currentTimes: [TimeInterval] = []
+    /// 레이저 효과(별·눈·반짝이) 입자와, 지금 긋는 레이저 획의 길이·다음 입자까지 남은 거리.
+    private var particles: [Particle] = []
+    private var lastParticleTick: TimeInterval = 0
+    private var laserLength: CGFloat = 0
+    private var emitCarry: CGFloat = 0
+    var particleCount: Int { particles.count }
     var fadingCount: Int { fading.count }
     private var undoStack: [[Item]] = []
     private var redoStack: [[Item]] = []
@@ -95,10 +103,11 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         for item in items { item.draw() }
         drawFading()
         if let current, !currentTimes.isEmpty, !exporting {
-            drawFadingStroke(current, times: currentTimes, now: ProcessInfo.processInfo.systemUptime)
+            drawFadingStroke(current, times: currentTimes, look: currentLook, now: ProcessInfo.processInfo.systemUptime)
         } else {
             current?.draw()
         }
+        drawParticles()
         guard !exporting else { return }
         drawPointerDecorations()
     }
@@ -192,6 +201,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             current = Item(shape: .stroke(points: [p], pressures: [pressure(event)], arrow: false),
                            color: settings.color, width: settings.width)
             currentTimes = settings.tool == .laser ? [ProcessInfo.processInfo.systemUptime] : []
+            laserLength = 0
+            emitCarry = 0
+            currentLook = .current
         case .line, .arrow, .rect, .ellipse:
             current = shapeItem(from: p, to: p, constrain: false)
         case .text:
@@ -221,7 +233,13 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             if let last = points.last, hypot(last.x - p.x, last.y - p.y) < 0.8 { return }
             item.shape = .stroke(points: points + [p], pressures: pressures + [pressure(event)], arrow: false)
             current = item
-            if !currentTimes.isEmpty { currentTimes.append(ProcessInfo.processInfo.systemUptime) }
+            if !currentTimes.isEmpty {
+                currentTimes.append(ProcessInfo.processInfo.systemUptime)
+                if let last = points.last {
+                    emitParticles(from: last, to: p, startLength: laserLength)
+                    laserLength += hypot(p.x - last.x, p.y - last.y)
+                }
+            }
         case .line, .arrow, .rect, .ellipse:
             current = shapeItem(from: dragStart, to: p, constrain: event.modifierFlags.contains(.shift))
         case .hand:
@@ -257,7 +275,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             break
         }
         if case let .stroke(points, _, _) = item.shape, !currentTimes.isEmpty, currentTimes.count == points.count {
-            fading.append((item, currentTimes))
+            fading.append((item, currentTimes, currentLook))
             needsDisplay = true
         } else {
             add(item)
@@ -279,33 +297,55 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     /// 점마다 시각이 있는 펜 획을 꼬리부터 흐리고 가늘게 그린다.
     /// 같은 투명도 단계의 구간을 한 경로로 묶어 그려서, 구간 이음매마다 진한 점이 찍히지 않게 한다.
-    private func drawFadingStroke(_ item: Item, times: [TimeInterval], now: TimeInterval) {
+    /// 레이저 획 하나. 점마다 그린 시각에 따라 흐려지고 가늘어진다.
+    /// 진하기(16단계)와 그라데이션 칸(한 바퀴 48칸)이 같은 점끼리 한 경로로 묶어 그린다.
+    /// 경로 사이 이음매는 평평하게 두고(겹친 자리가 진해지지 않게) 획 양 끝만 둥글게 찍는다.
+    private func drawFadingStroke(_ item: Item, times: [TimeInterval], look: LaserLook, now: TimeInterval) {
         guard case let .stroke(points, pressures, arrow) = item.shape, points.count == times.count,
               let firstPoint = points.first else { return }
+        let gradient = look.gradient
+        let opacity = look.opacity
+        let glow = look.glow
         let steps: CGFloat = 16
+        let colorSteps: CGFloat = 48
         func level(_ index: Int) -> CGFloat {
             (fadeAlpha(finishedAt: times[index], now: now) * steps).rounded(.up) / steps
         }
-        func strokeColor(_ alpha: CGFloat) -> NSColor {
-            item.color.withAlphaComponent(item.color.alphaComponent * alpha)
+        var distance = [CGFloat](repeating: 0, count: points.count)
+        for i in points.indices.dropFirst() {
+            distance[i] = distance[i - 1] + hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)
+        }
+        func bucket(_ index: Int) -> Int {
+            gradient.isSolid ? 0 : Int(distance[index] / LaserGradient.period * colorSteps)
+        }
+        func base(_ bucket: Int) -> NSColor {
+            gradient.isSolid ? item.color : gradient.color(at: (CGFloat(bucket) + 0.5) / colorSteps, fallback: item.color)
+        }
+        func paint(_ color: NSColor, _ alpha: CGFloat) -> NSColor {
+            color.withAlphaComponent(color.alphaComponent * alpha * opacity)
         }
         func width(_ alpha: CGFloat, _ pressure: CGFloat) -> CGFloat {
             let base = pressures.allSatisfy({ $0 == 1 }) ? item.width : item.width * (0.2 + 0.8 * pressure)
             return max(0.5, base * (0.35 + 0.65 * alpha))
         }
+        func dot(_ p: CGPoint, _ w: CGFloat) {
+            NSBezierPath(ovalIn: CGRect(x: p.x - w / 2, y: p.y - w / 2, width: w, height: w)).fill()
+        }
+
+        struct Run { let path: NSBezierPath; let width: CGFloat; let color: NSColor; let alpha: CGFloat; let ends: [CGPoint] }
+        var runs: [Run] = []
         if points.count == 1 {
             let alpha = level(0)
             guard alpha > 0 else { return }
-            let w = width(alpha, pressures[0])
-            strokeColor(alpha).setFill()
-            NSBezierPath(ovalIn: CGRect(x: firstPoint.x - w / 2, y: firstPoint.y - w / 2, width: w, height: w)).fill()
-            return
+            let path = NSBezierPath()
+            path.move(to: firstPoint)
+            runs.append(Run(path: path, width: width(alpha, pressures[0]), color: base(0), alpha: alpha, ends: [firstPoint]))
         }
         var start = 0
         while start < points.count - 1 {
-            let alpha = level(start + 1)
+            let alpha = level(start + 1), colorBucket = bucket(start + 1)
             var end = start + 1
-            while end + 1 < points.count, level(end + 1) == alpha { end += 1 }
+            while end + 1 < points.count, level(end + 1) == alpha, bucket(end + 1) == colorBucket { end += 1 }
             if alpha > 0 {
                 let path = NSBezierPath()
                 path.move(to: points[start])
@@ -313,25 +353,37 @@ final class CanvasView: NSView, NSTextFieldDelegate {
                     let (c1, c2) = Item.curveControls(points, to: i)
                     path.curve(to: points[i], controlPoint1: c1, controlPoint2: c2)
                 }
-                let pressure = pressures[start...end].reduce(0, +) / CGFloat(end - start + 1)
-                let w = width(alpha, pressure)
-                Item.style(path, w)
-                // 구간 끝을 둥글게 하면 이웃 구간과 겹친 자리가 진해진다. 이음매는 평평하게 두고 획 양 끝만 둥글게 찍는다.
+                Item.style(path, 1)
                 path.lineCapStyle = .butt
-                let color = strokeColor(alpha)
-                color.setStroke()
-                path.stroke()
-                color.setFill()
-                for endpoint in [start, end] where endpoint == 0 || endpoint == points.count - 1 {
-                    let p = points[endpoint]
-                    NSBezierPath(ovalIn: CGRect(x: p.x - w / 2, y: p.y - w / 2, width: w, height: w)).fill()
-                }
+                let pressure = pressures[start...end].reduce(0, +) / CGFloat(end - start + 1)
+                let ends = [start, end].filter { $0 == 0 || $0 == points.count - 1 }.map { points[$0] }
+                runs.append(Run(path: path, width: width(alpha, pressure), color: base(colorBucket), alpha: alpha, ends: ends))
             }
             start = end
         }
+
+        // 네온: 넓고 옅은 번짐 → 본 획 → 가운데 흰 심지 순서로 겹친다.
+        var passes: [(scale: CGFloat, color: (Run) -> NSColor)] = []
+        if glow { passes.append((2.8, { paint($0.color, $0.alpha * 0.28) })) }
+        passes.append((1, { paint($0.color, $0.alpha) }))
+        if glow { passes.append((0.3, { paint(.white, $0.alpha * 0.7) })) }
+        for pass in passes {
+            for run in runs {
+                let color = pass.color(run)
+                let w = run.width * pass.scale
+                if !run.path.isEmpty, run.path.elementCount > 1 {
+                    run.path.lineWidth = w
+                    color.setStroke()
+                    run.path.stroke()
+                }
+                color.setFill()
+                for p in run.ends { dot(p, w) }
+            }
+        }
+
         let headAlpha = level(points.count - 1)
         if arrow, headAlpha > 0 {
-            let color = strokeColor(headAlpha)
+            let color = paint(base(bucket(points.count - 1)), headAlpha)
             color.setFill()
             color.setStroke()
             Item.drawArrowHead(from: Item.point(in: points, before: max(12, item.width * 3)),
@@ -339,17 +391,56 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
     }
 
+    /// 지금 레이저 설정으로 획 위 거리 d 지점의 색.
+    private func laserColor(at d: CGFloat) -> NSColor {
+        let gradient = currentLook.gradient
+        return gradient.isSolid ? settings.color : gradient.color(at: d / LaserGradient.period, fallback: settings.color)
+    }
+
+    /// a→b로 그은 만큼 효과 입자를 뿌린다. 간격을 넘긴 거리만큼만 만들어서 빨리 그어도 고르게 떨어진다.
+    private func emitParticles(from a: CGPoint, to b: CGPoint, startLength: CGFloat) {
+        let effect = settings.laserEffect
+        guard effect != .none else { return }
+        let spacing: CGFloat = effect == .snow ? 14 : effect == .stars ? 12 : 9
+        let length = hypot(b.x - a.x, b.y - a.y)
+        guard length > 0 else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        var travelled = spacing - emitCarry
+        while travelled <= length, particles.count < 600 {
+            let t = travelled / length
+            let p = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+            particles.append(Particle.make(effect, at: p, color: laserColor(at: startLength + travelled),
+                                           width: settings.width, now: now))
+            travelled += spacing
+        }
+        emitCarry = length - (travelled - spacing)
+    }
+
+    private func drawParticles() {
+        guard !particles.isEmpty, !exporting else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let opacity = CGFloat(settings.laserOpacity)
+        for particle in particles { particle.draw(now: now, opacity: opacity) }
+    }
+
     private func drawFading() {
         guard !fading.isEmpty, !exporting else { return }
         let now = ProcessInfo.processInfo.systemUptime
         for entry in fading {
-            drawFadingStroke(entry.item, times: entry.times, now: now)
+            drawFadingStroke(entry.item, times: entry.times, look: entry.look, now: now)
         }
     }
 
     /// AppController의 60Hz 타이머가 부른다. 다 사라진 것은 버리고, 사라지는 중이면 다시 그린다.
     func advanceFading() {
         let now = ProcessInfo.processInfo.systemUptime
+        if !particles.isEmpty {
+            let dt = CGFloat(min(max(now - lastParticleTick, 0), 0.05))
+            for i in particles.indices { particles[i].step(dt, now: now) }
+            particles.removeAll { now - $0.born >= $0.life }
+            needsDisplay = true
+        }
+        lastParticleTick = now
         if sizeHintVisible, now >= sizeHintUntil {
             sizeHintVisible = false
             needsDisplay = true
@@ -527,6 +618,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     func clearAll() {
         commitText()
         fading.removeAll()
+        particles.removeAll()
         needsDisplay = true
         guard !items.isEmpty else { return }
         pushUndo()

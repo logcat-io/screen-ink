@@ -44,6 +44,12 @@ final class Settings {
     static let defaultFadeDuration: Double = 0.3
     static let fadeDelayRange: ClosedRange<Double> = 0...3
     static let fadeDurationRange: ClosedRange<Double> = 0.1...2
+    /// 레이저 꾸미기: 색(지금 색 또는 그라데이션), 진하기, 네온 글로우, 떨어지는 장식.
+    var laserGradient: String { didSet { defaults.set(laserGradient, forKey: "laserGradient"); notify() } }
+    var laserOpacity: Double { didSet { defaults.set(laserOpacity, forKey: "laserOpacity"); notify() } }
+    var laserGlow: Bool { didSet { defaults.set(laserGlow, forKey: "laserGlow"); notify() } }
+    var laserEffect: LaserEffect { didSet { defaults.set(laserEffect.rawValue, forKey: "laserEffect"); notify() } }
+    static let laserOpacityRange: ClosedRange<Double> = 0.2...1
     /// 숫자 키 1–8에 붙는 색 8칸. 칸마다 바꿀 수 있고 반투명도 된다.
     var palette: [NSColor] { didSet { defaults.set(palette.map(\.hexString), forKey: "palette"); notify() } }
 
@@ -74,6 +80,11 @@ final class Settings {
         fadeDelay = min(max(delay, Settings.fadeDelayRange.lowerBound), Settings.fadeDelayRange.upperBound)
         let duration = d.object(forKey: "fadeDuration") as? Double ?? Settings.defaultFadeDuration
         fadeDuration = min(max(duration, Settings.fadeDurationRange.lowerBound), Settings.fadeDurationRange.upperBound)
+        laserGradient = LaserGradient.find(d.string(forKey: "laserGradient") ?? "").id
+        let opacity = d.object(forKey: "laserOpacity") as? Double ?? 1
+        laserOpacity = min(max(opacity, Settings.laserOpacityRange.lowerBound), Settings.laserOpacityRange.upperBound)
+        laserGlow = d.bool(forKey: "laserGlow")
+        laserEffect = LaserEffect(rawValue: d.string(forKey: "laserEffect") ?? "") ?? .none
     }
 
     private func notify() {
