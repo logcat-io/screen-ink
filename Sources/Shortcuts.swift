@@ -74,15 +74,17 @@ struct KeyCombo: Codable, Hashable {
 
 enum ShortcutAction: String, CaseIterable {
     case toggleDrawing, toggleGhost
-    case pen, laser, line, arrow, rect, ellipse, text, eraser, hand, flashlight
+    case pen, laser, line, arrow, rect, ellipse, text, eraser, hand, flashlight, halo
+    case laserColor, laserEffect, laserGlow
     case color1, color2, color3, color4, color5, color6, color7, color8
-    case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, copy, save, exit
+    case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, clearAll, copy, save, settings, exit
 
     static let sections: [(title: String, actions: [ShortcutAction])] = [
         ("어디서나", [.toggleDrawing, .toggleGhost]),
-        ("도구", [.pen, .laser, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight]),
+        ("도구", [.pen, .laser, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight, .halo]),
+        ("레이저 꾸미기", [.laserColor, .laserEffect, .laserGlow]),
         ("색", [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
-        ("편집", [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .copy, .save, .exit]),
+        ("편집", [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .clearAll, .copy, .save, .settings, .exit]),
     ]
 
     /// 그리기 모드 밖에서도 동작하는 시스템 전역 단축키인가.
@@ -109,6 +111,10 @@ enum ShortcutAction: String, CaseIterable {
         case .eraser: return "지우개"
         case .hand: return "이동"
         case .flashlight: return "손전등"
+        case .halo: return "커서 헤일로"
+        case .laserColor: return "레이저 색 다음으로"
+        case .laserEffect: return "레이저 효과 다음으로"
+        case .laserGlow: return "레이저 네온 글로우"
         case .color1: return "색 1"
         case .color2: return "색 2"
         case .color3: return "색 3"
@@ -124,6 +130,8 @@ enum ShortcutAction: String, CaseIterable {
         case .undo: return "실행 취소"
         case .redo: return "다시 실행"
         case .clear: return "이 화면 지우기"
+        case .clearAll: return "모든 화면 지우기"
+        case .settings: return "설정 패널 열기"
         case .copy: return "그림을 클립보드로 복사"
         case .save: return "그림을 PNG로 저장"
         case .exit: return "그리기 끝내기"
@@ -144,6 +152,10 @@ enum ShortcutAction: String, CaseIterable {
         case .eraser: return KeyCombo(kVK_ANSI_E)
         case .hand: return KeyCombo(kVK_ANSI_H)
         case .flashlight: return KeyCombo(kVK_ANSI_F)
+        case .halo: return KeyCombo(kVK_ANSI_C)
+        case .laserColor: return KeyCombo(kVK_ANSI_V, .shift)
+        case .laserEffect: return KeyCombo(kVK_ANSI_V, .option)
+        case .laserGlow: return KeyCombo(kVK_ANSI_V, .control)
         case .color1: return KeyCombo(kVK_ANSI_1)
         case .color2: return KeyCombo(kVK_ANSI_2)
         case .color3: return KeyCombo(kVK_ANSI_3)
@@ -159,6 +171,8 @@ enum ShortcutAction: String, CaseIterable {
         case .undo: return KeyCombo(kVK_ANSI_Z, .command)
         case .redo: return KeyCombo(kVK_ANSI_Z, [.command, .shift])
         case .clear: return KeyCombo(kVK_Delete, .command)
+        case .clearAll: return KeyCombo(kVK_Delete, [.command, .shift])
+        case .settings: return KeyCombo(kVK_ANSI_Comma, .command)
         case .copy: return KeyCombo(kVK_ANSI_C, .command)
         case .save: return KeyCombo(kVK_ANSI_S, .command)
         case .exit: return KeyCombo(kVK_Escape)

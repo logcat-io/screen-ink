@@ -4,6 +4,8 @@ import AppKit
 protocol CanvasHost: AnyObject {
     func exitDrawing()
     func canvasWantsKey(_ canvas: CanvasView)
+    func toggleSettingsFromPanel()
+    func clearAllScreens()
 }
 
 /// 화면 하나를 덮는 투명 캔버스. 그림·입력·실행 취소·내보내기를 맡는다.
@@ -40,6 +42,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     /// −/+로 굵기를 바꾼 직후 커서에 크기 미리보기를 띄울 마감 시각.
     private var sizeHintUntil: TimeInterval = 0
     private var sizeHintVisible = false
+    /// 단축키로 무언가 바꿨을 때 커서 옆에 잠깐 띄우는 한 줄.
+    private var hintText: String?
+    private var hintUntil: TimeInterval = 0
 
     /// 창 좌표의 마우스 위치. 이 화면 밖이면 nil. AppController의 타이머가 갱신한다.
     var mouse: CGPoint? {
@@ -109,6 +114,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         drawParticles()
         guard !exporting else { return }
+        if let hintText {
+            let m = mouse ?? CGPoint(x: bounds.midX, y: bounds.midY)
+            drawLabel(hintText, at: CGPoint(x: m.x + 18, y: m.y - 30), size: 12)
+        }
         drawPointerDecorations()
     }
 
@@ -157,16 +166,31 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         NSColor(white: 1, alpha: 0.9).setStroke()
         ring.lineWidth = 1.5
         ring.stroke()
-        let label = "\(Int(settings.width.rounded()))pt" as NSString
+        drawLabel("\(Int(settings.width.rounded()))pt", at: CGPoint(x: m.x + d / 2 + 8, y: m.y - 9), size: 11)
+    }
+
+    /// 어두운 둥근 상자에 흰 글씨 한 줄. origin은 상자의 왼쪽 아래.
+    private func drawLabel(_ text: String, at origin: CGPoint, size: CGFloat) {
+        let label = text as NSString
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
+            .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .semibold),
             .foregroundColor: NSColor.white,
         ]
-        let size = label.size(withAttributes: attrs)
-        let box = CGRect(x: m.x + d / 2 + 8, y: m.y - size.height / 2 - 2, width: size.width + 10, height: size.height + 4)
-        NSColor(white: 0.1, alpha: 0.8).setFill()
-        NSBezierPath(roundedRect: box, xRadius: 5, yRadius: 5).fill()
-        label.draw(at: CGPoint(x: box.minX + 5, y: box.minY + 2), withAttributes: attrs)
+        let textSize = label.size(withAttributes: attrs)
+        var box = CGRect(x: origin.x, y: origin.y, width: textSize.width + 12, height: textSize.height + 6)
+        // 화면 오른쪽·아래로 넘치면 안쪽으로 당긴다.
+        box.origin.x = min(box.minX, bounds.maxX - box.width - 8)
+        box.origin.y = max(box.minY, bounds.minY + 8)
+        NSColor(white: 0.1, alpha: 0.85).setFill()
+        NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
+        label.draw(at: CGPoint(x: box.minX + 6, y: box.minY + 3), withAttributes: attrs)
+    }
+
+    /// 커서 옆에 잠깐 알림을 띄운다.
+    func showHint(_ text: String, duration: TimeInterval = 1.2) {
+        hintText = text
+        hintUntil = ProcessInfo.processInfo.systemUptime + duration
+        needsDisplay = true
     }
 
     // MARK: - 마우스·펜
@@ -480,6 +504,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             needsDisplay = true
         }
         lastParticleTick = now
+        if hintText != nil, now >= hintUntil {
+            hintText = nil
+            needsDisplay = true
+        }
         if sizeHintVisible, now >= sizeHintUntil {
             sizeHintVisible = false
             needsDisplay = true
@@ -599,6 +627,24 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         switch action {
         case .flashlight: settings.flashlight.toggle()
+        case .halo:
+            settings.halo.toggle()
+            showHint(settings.halo ? "커서 헤일로 켬" : "커서 헤일로 끔")
+        case .laserGlow:
+            settings.laserGlow.toggle()
+            showHint(settings.laserGlow ? "레이저 네온 글로우 켬" : "레이저 네온 글로우 끔")
+        case .laserColor:
+            let all = LaserGradient.all
+            let next = all[((all.firstIndex { $0.id == settings.laserGradient } ?? 0) + 1) % all.count]
+            settings.laserGradient = next.id
+            showHint("레이저 색: \(next.name)")
+        case .laserEffect:
+            let all = LaserEffect.allCases
+            let next = all[((all.firstIndex(of: settings.laserEffect) ?? 0) + 1) % all.count]
+            settings.laserEffect = next
+            showHint("레이저 효과: \(next.title)")
+        case .clearAll: host?.clearAllScreens()
+        case .settings: host?.toggleSettingsFromPanel()
         case .pickColor: ColorEditor.shared.edit(slot: settings.colorIndex)
         case .widthDown: adjustSize(-1)
         case .widthUp: adjustSize(1)

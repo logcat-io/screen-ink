@@ -12,6 +12,9 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     private(set) var drawing = false
     /// 고스트 모드에서 fn을 누르고 있는 동안만 true. 그동안 클릭 통과를 끄고 그림을 받는다.
     private var fnDrawing = false
+    /// 지금 눌린 수정 키와 마우스 버튼. 테스트에서 fn을 흉내 내려고 바꿔 끼울 수 있게 해 둔다.
+    var currentModifiers: () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
+    var currentMouseButtons: () -> Int = { NSEvent.pressedMouseButtons }
 
     private var settings: Settings { .shared }
 
@@ -119,6 +122,14 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc func toggleGhost() {
         settings.ghost.toggle()
         updateVisibility()
+        // 고스트 모드에서는 클릭이 아래 앱으로 가서, 켜자마자 "왜 안 그려지지" 하기 쉽다. 쓰는 법을 잠깐 띄운다.
+        let canvas = overlayUnderMouse()?.canvas
+        if settings.ghost {
+            let draw = Shortcuts.shared.combo(for: .toggleDrawing).map { " · \($0.display)로 그리기 모드" } ?? ""
+            canvas?.showHint("고스트 모드: 그림은 남고 클릭은 아래 앱으로 · fn 누른 채 그리기\(draw)", duration: 3)
+        } else if drawing {
+            canvas?.showHint("고스트 모드 끔", duration: 1.5)
+        }
     }
 
     private func updateVisibility() {
@@ -151,9 +162,9 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
             }
             return
         }
-        let fn = NSEvent.modifierFlags.contains(.function)
+        let fn = currentModifiers().contains(.function)
         // 그리는 도중 fn을 먼저 떼도 획이 끊기지 않게, 버튼을 놓은 뒤에만 클릭 통과로 돌아간다.
-        if fn != fnDrawing, fn || NSEvent.pressedMouseButtons == 0 {
+        if fn != fnDrawing, fn || currentMouseButtons() == 0 {
             fnDrawing = fn
             updateVisibility()
         }
