@@ -80,7 +80,7 @@ In drawing mode a transparent layer covers the whole screen, menu bar and Dock i
 Right-click the menu bar icon (or `⌃`/`⌥`-click it) to open the settings panel below it. While drawing, click the gear (⚙) in the tool panel or right-click an empty spot on it, and the settings panel opens beside the tool panel. Click outside or press `Esc` to close it.
 
 - Tiles along the top: 고스트 모드 (ghost mode), 화이트보드 (whiteboard), 손전등 (flashlight), 커서 헤일로 (cursor halo). Each tile shows its shortcut, and an active tile fills with the accent color
-- 펜·도형 (pen & shapes): width, 도형 채우기 (shape fill), 8 colors, change the current color, open the color editor
+- 펜·도형 (pen & shapes): separate widths for pen, highlighter, laser, shapes and text (the row for your current tool is highlighted), 도형 채우기 (shape fill), 8 colors, change the current color, open the color editor
 - 레이저 꾸미기 (laser styling) and 레이저가 사라지는 시간 (laser fade timing)
 - 팔레트 (palette): 8 preset palettes
 - Bottom row: clear all screens, save as PNG, shortcuts, launch at login, quit
@@ -101,7 +101,7 @@ The tool panel lays the tools out two to a row. Hover over an icon to see its na
 | Key | Tool | Notes |
 |---|---|---|
 | `P` | Pen | Freehand. With a tablet pen, pressure changes the width |
-| `M` | Highlighter | A translucent band about three times the pen width. It doesn't get darker where one stroke crosses itself. Hold `Shift` for a straight horizontal, vertical or 45° line, handy for underlining. Colors that are already translucent, like the highlighter palette, keep their own transparency |
+| `M` | Highlighter | A wide translucent band (22 pt by default, 6–80 pt). It doesn't get darker where one stroke crosses itself. Hold `Shift` for a straight horizontal, vertical or 45° line, handy for underlining. Colors that are already translucent, like the highlighter palette, keep their own transparency |
 | `V` | Laser | Draws like a pen, then fades from the oldest part first |
 | `L` | Line | |
 | `A` | Arrow | |
@@ -127,13 +127,13 @@ You can't rebind these.
 - With the move tool you can grab a translucent or solid shape anywhere inside it.
 - Tap `Shift` alone to toggle the flashlight.
 - Press `⌃1` through `⌃0` to stamp numbered badges 1–10 at the cursor.
-- Scroll to change the width (1–40). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius. The −/+ buttons in the tool panel work the same way.
+- Scroll to change the current tool's width (1–40, or 6–80 for the highlighter). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius. The −/+ buttons in the tool panel work the same way.
 
 ### Editing
 
 | Key | Action |
 |---|---|
-| `-` `+` (also `=` and the keypad), or `[` `]` | Thinner / thicker. Applies to the stroke you're drawing right now and shows the new width next to the cursor. Steps by 1 up to 10 pt, by 2 up to 20 pt, then by 4. With the eraser it changes the eraser size; with the flashlight on, the flashlight radius |
+| `-` `+` (also `=` and the keypad), or `[` `]` | Thinner / thicker for the current tool. Pen, highlighter, laser, shapes (line, arrow, rectangle, circle) and text each keep their own width, so widening the highlighter leaves the pen alone. Applies to the stroke you're drawing right now and shows the new width next to the cursor. Steps by 1 up to 10 pt, by 2 up to 20 pt, then by 4 (twice that for the highlighter). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius |
 | `⌘Z` / `⇧⌘Z` | Undo / redo (200 steps per screen) |
 | `⌘⌫` | Clear this screen |
 | `⇧⌘⌫` | Clear every screen |

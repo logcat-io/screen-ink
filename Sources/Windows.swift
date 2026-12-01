@@ -305,7 +305,7 @@ final class ToolPanelView: NSView, NSViewToolTipOwner {
         } else if s.tool == .eraser {
             ring = true; d = 6 + (s.eraserRadius - 4) / 146 * 16
         } else if s.tool == .highlighter {
-            let w = min(Item.highlightWidth(s.width), 90) / 90 * 20 + 2
+            let w = min(s.width, 80) / 80 * 20 + 2
             Item.highlightColor(s.color).setFill()
             NSBezierPath(roundedRect: CGRect(x: r.midX - 9, y: r.midY - w / 2, width: 18, height: w), xRadius: 1.5, yRadius: 1.5).fill()
             return

@@ -20,8 +20,46 @@ enum Tool: String, CaseIterable {
         }
     }
 
+    /// 굵기를 함께 쓰는 묶음. 펜을 굵게 해도 형광펜·레이저·도형은 제 굵기를 지킨다.
+    var widthGroup: WidthGroup {
+        switch self {
+        case .pen, .eraser, .hand: return .pen
+        case .highlighter: return .highlighter
+        case .laser: return .laser
+        case .line, .arrow, .rect, .roundRect, .circle, .ellipse: return .shapes
+        case .text: return .text
+        }
+    }
+
     /// 사각형·원처럼 끌어서 상자를 만드는 도형인가.
     var isBoxShape: Bool { self == .rect || self == .roundRect || self == .circle || self == .ellipse }
+}
+
+/// 도구 묶음별 굵기. 지우개·이동은 펜 굵기를 따른다(번호 배지 크기에 쓰인다).
+enum WidthGroup: String, CaseIterable {
+    case pen, highlighter, laser, shapes, text
+
+    var title: String {
+        switch self {
+        case .pen: return "펜"
+        case .highlighter: return "형광펜"
+        case .laser: return "레이저"
+        case .shapes: return "도형"
+        case .text: return "글자"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .pen: return "scribble"
+        case .highlighter: return "highlighter"
+        case .laser: return "laser.burst"
+        case .shapes: return "square.on.circle"
+        case .text: return "textformat"
+        }
+    }
+
+    var range: ClosedRange<CGFloat> { self == .highlighter ? 6...80 : 1...40 }
 }
 
 /// 닫힌 도형(사각형·원)의 속 채우기.
@@ -56,7 +94,25 @@ final class Settings {
 
     var tool: Tool { didSet { defaults.set(tool.rawValue, forKey: "tool"); notify() } }
     var colorIndex: Int { didSet { defaults.set(colorIndex, forKey: "colorIndex"); notify() } }
-    var width: CGFloat { didSet { defaults.set(Double(width), forKey: "width"); notify() } }
+    private var widths: [WidthGroup: CGFloat]
+
+    func width(for group: WidthGroup) -> CGFloat { widths[group] ?? 4 }
+
+    func setWidth(_ value: CGFloat, for group: WidthGroup) {
+        let clamped = value.clamped(group.range.lowerBound, group.range.upperBound)
+        guard widths[group] != clamped else { return }
+        widths[group] = clamped
+        defaults.set(Double(clamped), forKey: "width.\(group.rawValue)")
+        notify()
+    }
+
+    /// 지금 도구 묶음의 굵기. 형광펜은 칠해지는 너비 그대로다.
+    var width: CGFloat {
+        get { width(for: tool.widthGroup) }
+        set { setWidth(newValue, for: tool.widthGroup) }
+    }
+
+    var widthRange: ClosedRange<CGFloat> { tool.widthGroup.range }
     var eraserRadius: CGFloat { didSet { defaults.set(Double(eraserRadius), forKey: "eraserRadius"); notify() } }
     var flashlightRadius: CGFloat { didSet { defaults.set(Double(flashlightRadius), forKey: "flashlightRadius"); notify() } }
     /// 커서 헤일로는 그리기가 꺼져 있어도 보이므로, 앱을 다시 켤 때마다 꺼진 채 시작한다(손전등·화이트보드와 같다).
@@ -100,7 +156,15 @@ final class Settings {
         colorIndex = (0..<Settings.slotCount).contains(index) ? index : 0
         let saved = (d.stringArray(forKey: "palette") ?? []).compactMap(NSColor.init(hex:))
         palette = saved.count == Settings.slotCount ? PalettePreset.upgraded(saved) : PalettePreset.standard.colors
-        width = CGFloat(Self.number(d, "width", fallback: 4, range: 1...40))
+        // 0.10.0까지는 굵기가 하나였다. 그 값을 펜·레이저·도형·글자의 시작값으로 삼는다.
+        let shared = Self.number(d, "width", fallback: 4, range: 1...40)
+        var widths: [WidthGroup: CGFloat] = [:]
+        for group in WidthGroup.allCases {
+            let range = Double(group.range.lowerBound)...Double(group.range.upperBound)
+            widths[group] = CGFloat(Self.number(d, "width.\(group.rawValue)",
+                                                fallback: group == .highlighter ? 22 : shared, range: range))
+        }
+        self.widths = widths
         eraserRadius = CGFloat(Self.number(d, "eraserRadius", fallback: 16, range: 4...150))
         flashlightRadius = CGFloat(Self.number(d, "flashlightRadius", fallback: 120, range: 30...800))
         d.removeObject(forKey: "halo")  // 0.9.0까지 저장하던 값. 남아 있으면 지운다.

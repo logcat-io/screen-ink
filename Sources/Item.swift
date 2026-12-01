@@ -20,9 +20,6 @@ struct Item {
     /// 사각형·원의 속 채우기. 다른 모양은 무시한다.
     var fill: ShapeFill = .none
 
-    /// 형광펜 너비: 펜 굵기의 약 세 배.
-    static func highlightWidth(_ penWidth: CGFloat) -> CGFloat { min(max(12, penWidth * 3 + 6), 90) }
-
     /// 형광펜 색: 불투명한 색은 40%로 낮추고, 이미 반투명한 색(형광펜 팔레트)은 그대로 쓴다.
     static func highlightColor(_ color: NSColor) -> NSColor {
         color.alphaComponent > 0.95 ? color.withAlphaComponent(0.4) : color

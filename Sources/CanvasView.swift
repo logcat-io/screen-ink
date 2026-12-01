@@ -180,7 +180,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     /// 커서 위치에 지금 굵기만 한 점과 숫자를 그린다.
     private func drawSizeHint(at m: CGPoint) {
         let highlighter = settings.tool == .highlighter
-        let d = highlighter ? Item.highlightWidth(settings.width) : max(settings.width, 2)
+        let d = highlighter ? settings.width : max(settings.width, 2)
         let dot = CGRect(x: m.x - d / 2, y: m.y - d / 2, width: d, height: d)
         // 형광펜은 실제로 칠해질 너비와 투명도의 네모, 펜은 굵기만 한 점.
         let mark = highlighter ? NSBezierPath(rect: dot) : NSBezierPath(ovalIn: dot)
@@ -259,7 +259,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             emitCarry = 0
             currentLook = .current
         case .highlighter:
-            current = Item(shape: .highlight(points: [p]), color: settings.color, width: Item.highlightWidth(settings.width))
+            current = Item(shape: .highlight(points: [p]), color: settings.color, width: settings.width)
         case .line, .arrow, .rect, .roundRect, .circle, .ellipse:
             current = shapeItem(from: p, to: p, modifiers: [])
         case .text:
@@ -458,7 +458,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         } else if settings.tool == .eraser {
             settings.eraserRadius = (settings.eraserRadius + step).clamped(4, 150)
         } else {
-            settings.width = (settings.width + step * 0.5).clamped(1, 40)
+            settings.width = settings.width + step * 0.5
             applyWidthToCurrent()
         }
     }
@@ -467,11 +467,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     /// 굵을수록 한 칸을 크게 잡아서 1→40을 너무 오래 누르지 않게 한다(오르내림이 서로 되돌아가게 맞춤).
     /// 그리는 중인 획에도 새 굵기를 바로 적용한다. 형광펜은 펜 굵기에서 너비를 다시 계산한다.
     private func applyWidthToCurrent() {
-        if case .highlight? = current?.shape {
-            current?.width = Item.highlightWidth(settings.width)
-        } else {
-            current?.width = settings.width
-        }
+        current?.width = settings.width
     }
 
     func adjustSize(_ direction: CGFloat) {
@@ -481,8 +477,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             settings.eraserRadius = (settings.eraserRadius + direction * 2).clamped(4, 150)
         } else {
             let w = settings.width.rounded()
-            let step: CGFloat = direction > 0 ? (w < 10 ? 1 : w < 20 ? 2 : 4) : (w <= 10 ? 1 : w <= 20 ? 2 : 4)
-            settings.width = (w + direction * step).clamped(1, 40)
+            // 가늘 땐 1씩, 굵어질수록 크게. 형광펜은 처음부터 넓어서 2씩부터 시작한다.
+            let small: CGFloat = settings.tool == .highlighter ? 20 : 10
+            let step: CGFloat = direction > 0 ? (w < small ? 1 : w < small * 2 ? 2 : 4) : (w <= small ? 1 : w <= small * 2 ? 2 : 4)
+            settings.width = w + direction * step * (settings.tool == .highlighter ? 2 : 1)
             applyWidthToCurrent()
         }
         sizeHintUntil = ProcessInfo.processInfo.systemUptime + 0.8

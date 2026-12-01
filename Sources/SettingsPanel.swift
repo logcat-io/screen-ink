@@ -249,7 +249,7 @@ struct SettingsView: View {
 
     private var laserLookCard: some View {
         Card("레이저 꾸미기", symbol: "wand.and.stars") {
-            LaserPreview(gradient: LaserGradient.find(s.laserGradient), solid: s.color, width: s.width,
+            LaserPreview(gradient: LaserGradient.find(s.laserGradient), solid: s.color, width: s.width(for: .laser),
                          opacity: s.laserOpacity, glow: s.laserGlow, effect: s.laserEffect)
                 .frame(height: 44)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 8) {
@@ -329,24 +329,13 @@ struct SettingsView: View {
 
     private var penCard: some View {
         Card("펜·도형", symbol: "pencil.tip") {
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle().fill(Color.primary.opacity(0.06))
-                    Circle().fill(Color(nsColor: s.color)).frame(width: min(s.width, 26), height: min(s.width, 26))
-                }
-                .frame(width: 30, height: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text("굵기")
-                        Spacer()
-                        Text("\(Int(s.width.rounded()))pt").monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    Slider(value: Binding(get: { Double(s.width) }, set: { s.width = CGFloat($0.rounded()) }), in: 1...40)
-                        .controlSize(.small)
+            VStack(spacing: 6) {
+                ForEach(WidthGroup.allCases, id: \.self) { group in
+                    WidthRow(group: group, value: s.width(for: group), color: s.color,
+                             active: s.tool.widthGroup == group) { s.setWidth($0, for: group) }
                 }
             }
-            Text("그리는 중에 − / + 키나 스크롤로도 바꿀 수 있어")
-                .font(.caption).foregroundStyle(.secondary)
+            .help("도구마다 굵기를 따로 기억한다. 그리는 중엔 − / + 키나 스크롤로 지금 도구의 굵기만 바뀐다")
             HStack(spacing: 8) {
                 Text("도형 채우기")
                 Spacer(minLength: 4)
@@ -578,6 +567,47 @@ private struct PanelLabelStyle: LabelStyle {
             configuration.icon.font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
             configuration.title
         }
+    }
+}
+
+/// 도구 묶음 하나의 굵기 줄: 아이콘, 이름, 슬라이더, 값. 지금 쓰는 도구 묶음은 강조색으로 표시한다.
+private struct WidthRow: View {
+    let group: WidthGroup
+    let value: CGFloat
+    let color: NSColor
+    let active: Bool
+    let onChange: (CGFloat) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: group.symbol)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                .frame(width: 16)
+            Text(group.title)
+                .font(.system(size: 12, weight: active ? .semibold : .regular))
+                .frame(width: 40, alignment: .leading)
+            Slider(value: Binding(get: { Double(value) }, set: { onChange(CGFloat($0.rounded())) }),
+                   in: Double(group.range.lowerBound)...Double(group.range.upperBound))
+                .controlSize(.mini)
+            Text(label)
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 38, alignment: .trailing)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+            .fill(active ? Color.accentColor.opacity(0.12) : Color.clear))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(group.title) 굵기")
+        .accessibilityValue(label)
+    }
+
+    /// 글자는 굵기 대신 실제 글자 크기로 보여 준다.
+    private var label: String {
+        let shown = group == .text ? CanvasView.fontSize(for: value) : value
+        return "\(Int(shown.rounded()))pt"
     }
 }
 
