@@ -236,8 +236,7 @@ struct SettingsView: View {
                             Capsule()
                                 .fill(fill(for: gradient))
                                 .frame(height: 14)
-                                .overlay(Capsule().strokeBorder(gradient.edgeColor.map { Color(nsColor: $0) } ?? Color.primary.opacity(0.15),
-                                                                lineWidth: gradient.edgeColor == nil ? 1 : 3))
+                                .overlay(edgeBorder(for: gradient))
                                 .padding(3)
                                 .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
                             Text(gradient.name)
@@ -266,6 +265,16 @@ struct SettingsView: View {
                 .labelsHidden()
                 .controlSize(.small)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func edgeBorder(for gradient: LaserGradient) -> some View {
+        if gradient.invertedEdge {
+            Capsule().strokeBorder(LinearGradient(colors: gradient.edgeColors.map { Color(nsColor: $0) },
+                                                  startPoint: .leading, endPoint: .trailing), lineWidth: 2.5)
+        } else {
+            Capsule().strokeBorder(Color.primary.opacity(0.15))
         }
     }
 
@@ -559,8 +568,11 @@ private struct LaserPreview: View {
                                   startPoint: CGPoint(x: inset, y: 0), endPoint: CGPoint(x: size.width - inset, y: 0))
             var layer = context
             layer.opacity = opacity
-            if let edge = gradient.edgeColor {
-                layer.stroke(wave, with: .color(Color(nsColor: edge)), style: StrokeStyle(lineWidth: w + 3, lineCap: .round, lineJoin: .round))
+            if gradient.invertedEdge {
+                let edge: GraphicsContext.Shading = .linearGradient(
+                    Gradient(colors: gradient.edgeColors.map { Color(nsColor: $0) }),
+                    startPoint: CGPoint(x: inset, y: 0), endPoint: CGPoint(x: size.width - inset, y: 0))
+                layer.stroke(wave, with: edge, style: StrokeStyle(lineWidth: w + 3, lineCap: .round, lineJoin: .round))
             }
             if glow {
                 var halo = layer

@@ -5,11 +5,17 @@ struct LaserGradient {
     let id: String
     let name: String
     let hexes: [String]
-    /// 있으면 본 획 둘레에 이 색 테두리를 두른다(흑백 선이 어느 바탕에서나 보이게).
-    var edge: String? = nil
+    /// 켜면 본 획 둘레에 그 자리 색의 반대 밝기로 테두리를 두른다.
+    /// 흑백처럼 흰색·검은색이 섞인 획이 흰 화면에서도, 검은 화면에서도 끊기지 않고 보이게 한다.
+    var invertedEdge = false
 
     var colors: [NSColor] { hexes.compactMap(NSColor.init(hex:)) }
-    var edgeColor: NSColor? { edge.flatMap(NSColor.init(hex:)) }
+    var edgeColors: [NSColor] { colors.map(LaserGradient.inverted) }
+
+    static func inverted(_ color: NSColor) -> NSColor {
+        let c = color.usingColorSpace(.sRGB) ?? .black
+        return NSColor(srgbRed: 1 - c.redComponent, green: 1 - c.greenComponent, blue: 1 - c.blueComponent, alpha: c.alphaComponent)
+    }
     var isSolid: Bool { hexes.isEmpty }
 
     /// 그라데이션 한 바퀴의 길이(pt). 이 거리를 그으면 색이 처음으로 돌아온다.
@@ -24,12 +30,14 @@ struct LaserGradient {
         LaserGradient(id: "aurora", name: "오로라", hexes: ["00F5A0", "00D9F5", "7B61FF", "E056FD"]),
         LaserGradient(id: "candy", name: "사탕", hexes: ["FF9A9E", "FECFEF", "A18CD1", "84FAB0"]),
         LaserGradient(id: "flame", name: "불꽃", hexes: ["FF1E00", "FF7A00", "FFD000", "FF4D00"]),
-        LaserGradient(id: "mono", name: "흑백", hexes: ["FFFFFF"], edge: "111111"),
-        LaserGradient(id: "ink", name: "검은 선", hexes: ["111111"], edge: "FFFFFF"),
+        LaserGradient(id: "mono", name: "흑백", hexes: ["111111", "FFFFFF"], invertedEdge: true),
         LaserGradient(id: "terminal", name: "터미널", hexes: ["00FF66", "00C853", "7CFFA4"]),
     ]
 
-    static func find(_ id: String) -> LaserGradient { all.first { $0.id == id } ?? solid }
+    static func find(_ id: String) -> LaserGradient {
+        let id = id == "ink" ? "mono" : id  // 0.7.0의 "검은 선"은 흑백으로 합쳤다.
+        return all.first { $0.id == id } ?? solid
+    }
 
     /// t는 0...1 한 바퀴 위치. 마지막 색에서 첫 색으로 다시 이어져 끊김 없이 돈다.
     func color(at t: CGFloat, fallback: NSColor) -> NSColor {

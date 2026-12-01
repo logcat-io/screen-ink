@@ -416,8 +416,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
         // 네온: 넓고 옅은 번짐 → 본 획 → 가운데 흰 심지.
         if look.glow { pass(widthScale: 2.8) { tinted($0.color, $0.alpha * 0.28) } }
-        // 흑백·검은 선: 본 획 아래에 반대색 테두리를 깐다.
-        if let edge = gradient.edgeColor { pass(widthScale: 1, extra: 3) { tinted(edge, $0.alpha) } }
+        // 흑백: 본 획 아래에 그 자리 색과 반대 밝기의 테두리를 깐다.
+        if gradient.invertedEdge { pass(widthScale: 1, extra: 3) { tinted(LaserGradient.inverted($0.color), $0.alpha) } }
         pass(widthScale: 1) { tinted($0.color, $0.alpha) }
         if look.glow { pass(widthScale: 0.3) { tinted(.white, $0.alpha * 0.7) } }
 
