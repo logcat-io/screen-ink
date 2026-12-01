@@ -209,6 +209,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     }
 
     func undoActive() { activeCanvas?.undo() }
+    func redoActive() { activeCanvas?.redo() }
+    func adjustActiveSize(_ direction: CGFloat) { activeCanvas?.adjustSize(direction) }
     func clearActive() { activeCanvas?.clearAll() }
 
     private func overlayUnderMouse() -> OverlayWindow? {
