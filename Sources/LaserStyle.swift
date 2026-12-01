@@ -114,7 +114,8 @@ enum OKLab {
     /// 같은 색상을 유지한 채 밝게(amount 0...1). 입자의 빛나는 가운데에 쓴다.
     static func lighten(_ color: NSColor, _ amount: CGFloat) -> NSColor {
         let (L, a, b) = lab(color)
-        return OKLab.color(L: L + (1 - L) * amount, a: a * (1 - amount * 0.6), b: b * (1 - amount * 0.6))
+        let alpha = color.usingColorSpace(.sRGB)?.alphaComponent ?? 1
+        return OKLab.color(L: L + (1 - L) * amount, a: a * (1 - amount * 0.6), b: b * (1 - amount * 0.6), alpha: alpha)
     }
 }
 

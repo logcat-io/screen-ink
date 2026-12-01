@@ -187,6 +187,19 @@ struct SettingsView: View {
             }
             Spacer()
             Button {
+                // AppController.showOnboarding은 Codex 쪽 첫 실행 안내에서 붙는다. 선택자로 불러 둘 사이 빌드 순서를 끊는다.
+                NSApp.sendAction(Selector(("showOnboarding")), to: model.controller, from: nil)
+            } label: {
+                Image(systemName: "questionmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color.primary.opacity(0.07)))
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.1)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("처음 쓰는 법 다시 보기")
+            Button {
                 model.controller?.toggleDrawing()
             } label: {
                 HStack(spacing: 6) {
@@ -216,7 +229,7 @@ struct SettingsView: View {
                  help: "흰 바탕을 깔고 그 위에 그린다") { s.whiteboard.toggle() }
             Chip(title: "손전등", symbol: "flashlight.on.fill", shortcut: model.shortcut(.flashlight), isOn: s.flashlight,
                  help: "커서 주변만 밝게. Shift만 톡 눌러도 켜고 끈다") { s.flashlight.toggle() }
-            Chip(title: "커서 헤일로", symbol: "circle.dashed", shortcut: nil, isOn: s.halo,
+            Chip(title: "커서 헤일로", symbol: "circle.dashed", shortcut: model.shortcut(.haloAnywhere), isOn: s.halo,
                  help: "커서 둘레에 노란 원을 띄운다") { s.halo.toggle() }
         }
     }
@@ -302,7 +315,7 @@ struct SettingsView: View {
     }
 
     private var penCard: some View {
-        Card("펜", symbol: "pencil.tip") {
+        Card("펜·도형", symbol: "pencil.tip") {
             HStack(spacing: 10) {
                 ZStack {
                     Circle().fill(Color.primary.opacity(0.06))
@@ -321,6 +334,18 @@ struct SettingsView: View {
             }
             Text("그리는 중에 − / + 키나 스크롤로도 바꿀 수 있어")
                 .font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Text("도형 채우기")
+                Spacer(minLength: 4)
+                Picker("", selection: Binding(get: { s.shapeFill }, set: { s.shapeFill = $0 })) {
+                    ForEach(ShapeFill.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 168)
+            }
+            .help("사각형·원 속을 채운다. 그리는 중엔 \(model.shortcut(.shapeFill) ?? "단축키")로 바꾼다")
             Divider()
             HStack(spacing: 0) {
                 ForEach(0..<Settings.slotCount, id: \.self) { index in
