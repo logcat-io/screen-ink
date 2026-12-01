@@ -8,18 +8,53 @@
 
 발표나 화면 녹화 중에 지금 보이는 화면 위에 펜, 화살표, 도형, 글자를 얹는다. [ScreenBrush](https://apps.apple.com/app/screenbrush/id1233965871)를 쓰다가 내 손에 맞게 고쳐 쓰려고 같은 동작을 새로 짰다. 원본의 코드와 에셋은 읽거나 복사하지 않았다. App Store의 기능 설명과 앱 번들의 메타데이터(Info.plist, 파일 목록)만 참고했다.
 
+## 할 수 있는 것
+
+- **그리기**: 펜, 선, 화살표, 사각형, 원, 텍스트, 번호 배지. 지우개와 이동 도구, 화면마다 200단계 실행 취소
+- **레이저**: 그은 지 0.25초 지나면 꼬리부터 스르륵 사라지는 펜. 무지개·노을·흑백·터미널 같은 그라데이션, 투명도, 네온 글로우, 떨어지는 별·눈·반짝이·코드 기호·0과 1
+- **발표 보조**: 손전등(커서 주변만 밝게), 커서 헤일로(그리기 꺼져 있어도 커서에 노란 원), 화이트보드
+- **고스트 모드**: 그림은 화면에 남기고 클릭은 아래 앱으로 통과. `fn`을 누른 동안만 다시 그린다
+- **색**: 8칸 팔레트, 칸마다 반투명까지 고르기, 추천 팔레트 8개
+- **단축키**: 모든 동작의 키를 바꿀 수 있다. 한글 입력 상태에서도 같은 자리 키로 동작
+- **내보내기**: 그린 것만 투명 PNG로 클립보드 복사·데스크톱 저장
+- **여러 모니터**: 모니터마다 캔버스가 따로 있다
+
 ## 설치
 
-macOS 14 이상과 Xcode Command Line Tools가 있으면 된다. Xcode 앱은 없어도 된다.
+macOS 14(Sonoma) 이상이 필요하다. 애플 개발자 서명이 없어서 미리 빌드한 앱은 없고, 설치 스크립트가 이 맥에서 직접 빌드한다. 직접 빌드한 앱은 Gatekeeper 경고 없이 열린다.
+
+터미널에 한 줄:
 
 ```sh
-git clone git@github.com:logcat-io/screen-ink.git
-cd screen-ink
-./build.sh install      # ~/Applications/ScreenInk.app 에 설치
-open ~/Applications/ScreenInk.app
+curl -fsSL https://raw.githubusercontent.com/logcat-io/screen-ink/main/install.sh | bash
 ```
 
-`./build.sh`만 치면 `build/ScreenInk.app`까지만 만든다. 서명은 로컬 ad-hoc 서명이라 이 맥에서만 쓴다.
+스크립트가 하는 일:
+
+1. macOS 버전과 Xcode Command Line Tools를 확인한다. Command Line Tools가 없으면 설치 창을 띄우고 멈춘다. 설치를 마친 뒤 같은 줄을 다시 치면 된다. Xcode 앱은 없어도 된다.
+2. 소스를 `~/.screen-ink`에 받는다(이미 있으면 최신으로 당긴다).
+3. 빌드해서 `~/Applications/ScreenInk.app`에 넣고 실행한다. sudo는 쓰지 않는다.
+
+업데이트도 같은 줄을 다시 치면 된다. 지우려면 `bash ~/.screen-ink/install.sh --uninstall`.
+
+이미 클론했다면 그 폴더에서 `./install.sh`를 쳐도 된다.
+
+### Claude Code로 설치하기
+
+Claude Code에 이렇게 말하면 된다.
+
+> https://github.com/logcat-io/screen-ink 설치해줘
+
+저장소의 `CLAUDE.md`에 설치 절차가 있다. Claude는 위 스크립트를 돌리고, Command Line Tools 설치 창이 뜨면 사람에게 눌러 달라고 한다.
+
+### 직접 빌드
+
+```sh
+git clone https://github.com/logcat-io/screen-ink.git
+cd screen-ink
+./build.sh            # build/ScreenInk.app 까지만
+./build.sh install    # ~/Applications 에 설치
+```
 
 Command Line Tools가 컴파일러보다 새 SDK를 기본으로 잡으면 빌드가 깨진다. 그래서 `build.sh`가 컴파일러 버전에 맞는 SDK를 골라 쓴다. 직접 정하려면 `SDKROOT=/경로/MacOSX26.5.sdk ./build.sh`처럼 넘긴다.
 
@@ -63,7 +98,7 @@ Command Line Tools가 컴파일러보다 새 SDK를 기본으로 잡으면 빌�
 | `E` | 지우개 | 닿은 그림을 통째로 지운다 |
 | `H` | 이동 | 그림을 잡아 끈다 |
 | `F` | 손전등 | 커서 주변만 밝히고 나머지를 어둡게 |
-| `C` | 커서 헤일로 | 커서 둘레에 노란 원을 띄운다 |
+| `C` | 커서 헤일로 | 커서 둘레에 노란 원을 띄운다. 그리기를 꺼도 남는다 |
 
 ### 도구와 같이 쓰는 조작
 
@@ -105,6 +140,20 @@ Command Line Tools가 컴파일러보다 새 SDK를 기본으로 잡으면 빌�
 
 ## 고스트 모드
 
+### 언제 쓰나
+
+설명하면서 앱을 계속 만져야 할 때 쓴다. 예를 들어 화면 공유 중에 "이 버튼을 누르면"이라며 버튼에 동그라미를 쳐 두고, 그 동그라미를 남긴 채 실제로 버튼을 누르고 스크롤한다. 그냥 그리기 모드에서는 투명한 층이 화면을 덮어서 아래 앱을 못 누르고, 그리기 모드를 끄면 그림이 같이 사라진다. 고스트 모드는 그 둘 사이다.
+
+1. `⌃⌥D`로 그리기 모드에 들어가 동그라미를 친다.
+2. `⌃⌥G`로 고스트 모드를 켠다.
+3. `Esc`로 그리기 모드에서 나온다. 동그라미는 남고, 앱은 평소처럼 눌린다.
+4. 더 그리고 싶으면 `fn`을 누른 채 끈다.
+5. 다 썼으면 `⌃⌥G`로 끈다. 그림은 숨는다. 지우려면 그리기 모드에서 `⌘⌫`.
+
+그림은 화면 위 자리에 붙어 있다. 아래 앱을 스크롤해도 그림은 따라 움직이지 않는다.
+
+### 동작
+
 `⌃⌥G`로 켜고 끈다. 고스트 모드에서는 그리기 모드에서 나와도 그림이 화면에 남고, 클릭은 그림을 지나 아래 앱으로 간다. 설명 화면에 화살표를 남겨 두고 평소처럼 앱을 쓸 때 편하다.
 
 고스트 모드를 켜 두기만 해서는 그려지지 않는다. 클릭이 아래 앱으로 가기 때문이다. 그리는 방법은 두 가지다.
@@ -113,6 +162,14 @@ Command Line Tools가 컴파일러보다 새 SDK를 기본으로 잡으면 빌�
 - `⌃⌥D`로 그리기 모드에 들어가 그리고, `Esc`로 나온다. 고스트 모드가 켜져 있으니 나와도 그림은 남는다.
 
 고스트 모드를 켜면 커서 옆에 이 안내가 3초 동안 뜬다.
+
+## 커서 헤일로
+
+커서 둘레에 노란 원을 띄워서 발표 화면이나 녹화에서 커서가 잘 보이게 한다. 그리기 모드가 꺼져 있어도 켜 둔 동안 계속 보이고, 클릭은 그대로 아래 앱으로 간다.
+
+- 어디서나: `⌃⌥H`
+- 그리는 중: `C`
+- 설정 패널 맨 위 "커서 헤일로" 칩
 
 ## 레이저
 
@@ -193,6 +250,8 @@ Command Line Tools가 컴파일러보다 새 SDK를 기본으로 잡으면 빌�
 ## 개발
 
 ```
+install.sh                          설치·업데이트·제거
+build.sh                            빌드 (install이면 ~/Applications에 복사)
 Sources/
   main.swift, AppController.swift   앱 시작, 모드 전환, 메뉴 막대 아이콘
   SettingsPanel.swift               설정 패널 (SwiftUI)
@@ -218,6 +277,7 @@ tools/
 open -n build/ScreenInk.app --args --demo --start   # 샘플 그림을 깔고 그리기 모드로 시작
 open -n build/ScreenInk.app --args --shortcuts      # 단축키 설정 창
 open -n build/ScreenInk.app --args --colors         # 색 설정 창
+open -n build/ScreenInk.app --args --settings       # 설정 패널
 ```
 
 ## 아직 없는 것

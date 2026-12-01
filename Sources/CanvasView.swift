@@ -47,8 +47,26 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     private var hintUntil: TimeInterval = 0
 
     /// 창 좌표의 마우스 위치. 이 화면 밖이면 nil. AppController의 타이머가 갱신한다.
+    /// 헤일로처럼 커서만 따라다니는 장식이면 옛 자리와 새 자리만 다시 그린다. 화면 전체를 60Hz로 다시 그리지 않으려고.
     var mouse: CGPoint? {
-        didSet { if mouse != oldValue, needsPointerRedraw { needsDisplay = true } }
+        didSet {
+            guard mouse != oldValue, needsPointerRedraw else { return }
+            if settings.flashlight || hintText != nil || sizeHintVisible {
+                needsDisplay = true
+                return
+            }
+            let r = max(CanvasView.haloRadius, drawingActive && settings.tool == .eraser ? settings.eraserRadius : 0) + 3
+            for p in [oldValue, mouse].compactMap({ $0 }) {
+                setNeedsDisplay(CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+            }
+        }
+    }
+
+    static let haloRadius: CGFloat = 28
+
+    /// 그림을 보여 주는 상태(그리기 모드 또는 고스트 모드). false면 헤일로만 그린다.
+    var showsDrawings = true {
+        didSet { if showsDrawings != oldValue { needsDisplay = true } }
     }
 
     /// 입력을 받는 상태(그리기 모드 또는 고스트 모드에서 fn을 누른 동안).
@@ -96,6 +114,11 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     // MARK: - 그리기
 
     override func draw(_ dirtyRect: NSRect) {
+        // 그리기·고스트가 다 꺼져 있고 헤일로만 켜져 있으면 헤일로 하나만 그린다(클릭은 전부 통과).
+        if !showsDrawings, !exporting {
+            if settings.halo, let m = mouse { drawHalo(at: m) }
+            return
+        }
         if !exporting {
             // 알파가 0인 픽셀은 클릭이 아래 창으로 빠지므로, 보이지 않을 만큼만 칠해 입력을 받는다.
             NSColor(white: 0, alpha: 0.004).setFill()
@@ -141,11 +164,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         if sizeHintVisible, !settings.flashlight, settings.tool != .eraser {
             drawSizeHint(at: m)
         }
-        if settings.halo {
-            let r: CGFloat = 28
-            NSColor.systemYellow.withAlphaComponent(0.35).setFill()
-            NSBezierPath(ovalIn: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2)).fill()
-        }
+        if settings.halo { drawHalo(at: m) }
         if settings.flashlight {
             let r = settings.flashlightRadius
             let shade = NSBezierPath(rect: bounds)
@@ -191,6 +210,12 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         hintText = text
         hintUntil = ProcessInfo.processInfo.systemUptime + duration
         needsDisplay = true
+    }
+
+    private func drawHalo(at m: CGPoint) {
+        let r = CanvasView.haloRadius
+        NSColor.systemYellow.withAlphaComponent(0.35).setFill()
+        NSBezierPath(ovalIn: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2)).fill()
     }
 
     // MARK: - 마우스·펜

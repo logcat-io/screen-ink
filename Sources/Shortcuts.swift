@@ -73,14 +73,14 @@ struct KeyCombo: Codable, Hashable {
 }
 
 enum ShortcutAction: String, CaseIterable {
-    case toggleDrawing, toggleGhost
+    case toggleDrawing, toggleGhost, haloAnywhere
     case pen, laser, line, arrow, rect, ellipse, text, eraser, hand, flashlight, halo
     case laserColor, laserEffect, laserGlow
     case color1, color2, color3, color4, color5, color6, color7, color8
     case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, clearAll, copy, save, settings, exit
 
     static let sections: [(title: String, actions: [ShortcutAction])] = [
-        ("어디서나", [.toggleDrawing, .toggleGhost]),
+        ("어디서나", [.toggleDrawing, .toggleGhost, .haloAnywhere]),
         ("도구", [.pen, .laser, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight, .halo]),
         ("레이저 꾸미기", [.laserColor, .laserEffect, .laserGlow]),
         ("색", [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
@@ -88,7 +88,7 @@ enum ShortcutAction: String, CaseIterable {
     ]
 
     /// 그리기 모드 밖에서도 동작하는 시스템 전역 단축키인가.
-    var isGlobal: Bool { self == .toggleDrawing || self == .toggleGhost }
+    var isGlobal: Bool { self == .toggleDrawing || self == .toggleGhost || self == .haloAnywhere }
 
     var tool: Tool? { Tool(rawValue: rawValue) }
 
@@ -101,6 +101,7 @@ enum ShortcutAction: String, CaseIterable {
         switch self {
         case .toggleDrawing: return "그리기 켜기/끄기"
         case .toggleGhost: return "고스트 모드"
+        case .haloAnywhere: return "커서 헤일로 (그리기 꺼져 있어도)"
         case .pen: return "펜"
         case .laser: return "레이저 (스르륵 사라지는 펜)"
         case .line: return "선"
@@ -142,6 +143,7 @@ enum ShortcutAction: String, CaseIterable {
         switch self {
         case .toggleDrawing: return KeyCombo(kVK_ANSI_D, [.control, .option])
         case .toggleGhost: return KeyCombo(kVK_ANSI_G, [.control, .option])
+        case .haloAnywhere: return KeyCombo(kVK_ANSI_H, [.control, .option])
         case .pen: return KeyCombo(kVK_ANSI_P)
         case .laser: return KeyCombo(kVK_ANSI_V)
         case .line: return KeyCombo(kVK_ANSI_L)

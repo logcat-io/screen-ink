@@ -1,0 +1,18 @@
+# ScreenInk
+
+macOS 메뉴 막대 화면 주석 앱. Swift/AppKit(+SwiftUI 설정 패널)을 Xcode 없이 `swiftc`로 빌드한다.
+
+## 설치해 달라는 요청을 받았을 때
+
+1. 저장소 루트에서 `./install.sh`를 실행한다. 클론 전이면 `curl -fsSL https://raw.githubusercontent.com/logcat-io/screen-ink/main/install.sh | bash`.
+2. "Xcode Command Line Tools가 없다"로 멈추면, 화면에 뜬 설치 창에서 '설치'를 눌러 달라고 사람에게 말하고, 끝났다고 하면 1을 다시 돌린다. `sudo`나 다른 설치 방법으로 우회하지 않는다.
+3. 성공 확인: `~/Applications/ScreenInk.app`이 있고 `pgrep -x ScreenInk`가 프로세스를 돌려주면 된다. 사람에게 메뉴 막대에 붓 획 아이콘이 생겼는지 물어본다.
+4. macOS 14 미만이면 설치할 수 없다고 알린다.
+
+업데이트는 같은 명령을 다시 실행한다. 제거는 `./install.sh --uninstall`.
+
+## 개발
+
+- 빌드: `./build.sh`, 설치까지: `./build.sh install`. `tools/sdk.sh`가 컴파일러에 맞는 SDK를 고른다.
+- 앱 서명은 ad-hoc. 배포용 서명·공증은 없다.
+- 기능과 단축키 설명은 README.md가 기준이다. 동작을 바꾸면 README도 같이 고친다.

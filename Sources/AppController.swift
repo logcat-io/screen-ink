@@ -31,6 +31,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
 
         NotificationCenter.default.addObserver(self, selector: #selector(registerHotKeys),
                                                name: Shortcuts.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged),
+                                               name: Settings.didChange, object: nil)
         registerHotKeys()
 
         let timer = Timer(timeInterval: 1.0 / 60, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
@@ -63,6 +65,11 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         if let combo = Shortcuts.shared.combo(for: .toggleGhost) {
             center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers) { [weak self] in
                 self?.toggleGhost()
+            }
+        }
+        if let combo = Shortcuts.shared.combo(for: .haloAnywhere) {
+            center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers) { [weak self] in
+                self?.toggleHalo()
             }
         }
     }
@@ -132,12 +139,29 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         }
     }
 
+    /// 헤일로를 어디서 켜고 끄든(단축키·설정 패널·도구 단축키) 오버레이를 띄울지 다시 정한다.
+    private var shownHalo = false
+    @objc private func settingsChanged() {
+        if settings.halo != shownHalo { updateVisibility() }
+    }
+
+    func toggleHalo() {
+        settings.halo.toggle()
+        if drawing || settings.ghost {
+            overlayUnderMouse()?.canvas.showHint(settings.halo ? "커서 헤일로 켬" : "커서 헤일로 끔")
+        }
+    }
+
     private func updateVisibility() {
-        let show = drawing || settings.ghost
+        // 헤일로는 그리기가 꺼져 있어도 보여야 해서, 헤일로만 켜져 있으면 그림은 숨기고 클릭은 통과시킨 채 오버레이를 띄운다.
+        shownHalo = settings.halo
+        let showsDrawings = drawing || settings.ghost
+        let show = showsDrawings || settings.halo
         let interactive = drawing || fnDrawing
         for window in overlays {
             window.ignoresMouseEvents = !interactive
             window.canvas.drawingActive = interactive
+            window.canvas.showsDrawings = showsDrawings
             if show {
                 if !window.isVisible { window.orderFrontRegardless() }
             } else {
