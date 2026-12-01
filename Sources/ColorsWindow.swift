@@ -8,6 +8,15 @@ final class ColorEditor: NSObject {
     static let didChangeSlot = Notification.Name("ScreenInkColorEditorSlot")
 
     private(set) var slot: Int?
+    private var overlaysVisible = false
+
+    func updateWindowLevel(overlaysVisible: Bool) {
+        self.overlaysVisible = overlaysVisible
+        guard NSColorPanel.sharedColorPanelExists else { return }
+        let panel = NSColorPanel.shared
+        panel.level = overlaysVisible ? NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 3) : .floating
+        panel.collectionBehavior = overlaysVisible ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+    }
 
     func edit(slot: Int) {
         let panel = NSColorPanel.shared
@@ -21,8 +30,7 @@ final class ColorEditor: NSObject {
         panel.setTarget(self)
         panel.setAction(#selector(colorChanged(_:)))
         // 그리기 중이면 오버레이(메뉴 막대보다 위) 아래로 깔리지 않게 그 위로 올린다.
-        panel.level = NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 3)
-        panel.collectionBehavior.insert(.canJoinAllSpaces)
+        updateWindowLevel(overlaysVisible: overlaysVisible)
         panel.orderFrontRegardless()
         Settings.shared.colorIndex = slot
         NotificationCenter.default.post(name: ColorEditor.didChangeSlot, object: nil)
@@ -66,8 +74,18 @@ private final class SlotSwatch: NSView {
         label.draw(at: CGPoint(x: bounds.midX - label.size().width / 2, y: 2))
     }
 
-    override func mouseDown(with event: NSEvent) {
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityLabel() -> String? { "색 \(slot + 1) 바꾸기" }
+    override func accessibilityValue() -> Any? { Settings.shared.palette[slot].hexString }
+    override func isAccessibilitySelected() -> Bool { Settings.shared.colorIndex == slot }
+    override func accessibilityPerformPress() -> Bool {
         ColorEditor.shared.edit(slot: slot)
+        return true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        _ = accessibilityPerformPress()
     }
 }
 
@@ -82,7 +100,7 @@ private final class PresetRow: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         heightAnchor.constraint(equalToConstant: 46).isActive = true
-        toolTip = "\(preset.name) 팔레트 적용"
+        toolTip = "\(preset.name) 팔레트 적용 · \(preset.note)"
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -95,7 +113,17 @@ private final class PresetRow: NSView {
 
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
-    override func mouseDown(with event: NSEvent) { onPick?(preset) }
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityLabel() -> String? { "\(preset.name) 팔레트 적용" }
+    override func accessibilityHelp() -> String? { preset.note }
+    override func isAccessibilitySelected() -> Bool { preset.matches(Settings.shared.palette) }
+    override func accessibilityPerformPress() -> Bool {
+        guard let onPick else { return false }
+        onPick(preset)
+        return true
+    }
+    override func mouseDown(with event: NSEvent) { _ = accessibilityPerformPress() }
 
     override func draw(_ dirtyRect: NSRect) {
         let active = preset.matches(Settings.shared.palette)
@@ -201,5 +229,8 @@ final class ColorsWindowController: NSWindowController {
     @objc private func refresh() {
         swatches.forEach { $0.needsDisplay = true }
         rows.forEach { $0.needsDisplay = true }
+        for view in swatches + rows.map({ $0 as NSView }) {
+            NSAccessibility.post(element: view, notification: .valueChanged)
+        }
     }
 }

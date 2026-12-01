@@ -6,6 +6,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     static let stateDidChange = Notification.Name("ScreenInkStateDidChange")
     private var statusItem: NSStatusItem!
     private var overlays: [OverlayWindow] = []
+    private var detachedItems: [CGDirectDisplayID: [Item]] = [:]
     private var panel: ToolPanel!
     private var timer: Timer?
     private var previousApp: NSRunningApplication?
@@ -40,6 +41,10 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         self.timer = timer
 
         let args = ProcessInfo.processInfo.arguments
+        if !UserDefaults.standard.bool(forKey: "onboardingShown"),
+           !args.contains(where: { ["--demo", "--start", "--shortcuts", "--colors", "--settings"].contains($0) }) {
+            DispatchQueue.main.async { [weak self] in self?.showOnboarding() }
+        }
         if args.contains("--demo") { overlays.forEach { $0.canvas.loadDemo() } }
         if args.contains("--start") { startDrawing() } else { updateVisibility() }
         if args.contains("--shortcuts") { openShortcuts() }
@@ -89,10 +94,17 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
             } else {
                 let window = OverlayWindow(screen: screen)
                 window.canvas.host = self
+                if let items = detachedItems.removeValue(forKey: screen.displayID) {
+                    window.canvas.replaceItems(items)
+                }
                 next.append(window)
             }
         }
-        for window in overlays where !next.contains(window) { window.orderOut(nil) }
+        for window in overlays where !next.contains(window) {
+            window.canvas.commitText()
+            detachedItems[window.displayID] = window.canvas.items
+            window.orderOut(nil)
+        }
         overlays = next
     }
 
@@ -337,13 +349,48 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         settings.fadeDelay = Settings.defaultFadeDelay
         settings.fadeDuration = Settings.defaultFadeDuration
     }
-    @objc func clearAllScreens() { overlays.forEach { $0.canvas.clearAll() } }
+    @objc func clearAllScreens() {
+        detachedItems.removeAll()
+        overlays.forEach { $0.canvas.clearAll() }
+    }
     @objc func quit() { NSApp.terminate(nil) }
+
+    private var saveFeedback: SaveFeedback?
 
     @objc func saveAllScreens() {
         overlays.forEach { $0.canvas.commitText() }
-        let saved = overlays.filter { !$0.canvas.items.isEmpty }.compactMap { $0.canvas.saveSnapshot() }
-        if saved.isEmpty { NSSound.beep() }
+        let candidates = overlays.filter { !$0.canvas.items.isEmpty }
+        guard !candidates.isEmpty else {
+            showAlert("저장할 그림이 없어", "그림이나 글자를 넣은 뒤 다시 저장해 줘.")
+            return
+        }
+        var saved: [URL] = []
+        var failures: [String] = []
+        for window in candidates {
+            if let url = window.canvas.saveSnapshot() {
+                saved.append(url)
+            } else {
+                let reason = window.canvas.lastSnapshotError?.localizedDescription ?? "알 수 없는 오류"
+                failures.append("화면 \(window.displayID): \(reason)")
+            }
+        }
+        if !failures.isEmpty {
+            let success = saved.isEmpty ? "" : "\(saved.count)개 화면은 바탕화면에 저장했어.\n\n"
+            showAlert(saved.isEmpty ? "그림을 저장하지 못했어" : "일부 그림을 저장하지 못했어", success + failures.joined(separator: "\n"))
+        }
+        guard !saved.isEmpty else { return }
+        if drawing || settings.ghost {
+            settingsPanel?.hide()
+            overlayUnderMouse()?.canvas.showHint("바탕화면에 저장했어 · \(saved.count)개 파일", duration: 2.5)
+            saveFeedback?.close()
+            saveFeedback = SaveFeedback(count: saved.count, screen: screenUnderMouse()) { [weak self] in
+                if self?.drawing == true { self?.exitDrawing(restoreFocus: false) }
+                NSWorkspace.shared.activateFileViewerSelecting(saved)
+            }
+            saveFeedback?.show()
+        } else {
+            NSWorkspace.shared.activateFileViewerSelecting(saved)
+        }
     }
 
     @objc func toggleLoginItem() {
@@ -368,6 +415,12 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
 
     private var shortcutsWindow: ShortcutsWindowController?
     private var colorsWindow: ColorsWindowController?
+    private var onboardingWindow: OnboardingWindowController?
+
+    @objc func showOnboarding() {
+        if onboardingWindow == nil { onboardingWindow = OnboardingWindowController() }
+        present(onboardingWindow)
+    }
 
     @objc func openColors() {
         if colorsWindow == nil { colorsWindow = ColorsWindowController() }
@@ -390,8 +443,10 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     }
 
     private func updateEditorWindowLevels() {
-        let overlayVisible = drawing || settings.ghost || settings.halo
-        for window in [shortcutsWindow?.window, colorsWindow?.window].compactMap({ $0 }) {
+        let overlayVisible = drawing || settings.ghost
+        ColorEditor.shared.updateWindowLevel(overlaysVisible: overlayVisible)
+        if !overlayVisible { saveFeedback?.close() }
+        for window in [shortcutsWindow?.window, colorsWindow?.window, onboardingWindow?.window].compactMap({ $0 }) {
             window.level = overlayVisible ? NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 2) : .normal
             window.collectionBehavior = overlayVisible ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
         }
@@ -402,7 +457,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        if drawing || settings.ghost || settings.halo || settingsPanel?.isVisible == true {
+        if drawing || settings.ghost || settingsPanel?.isVisible == true {
             alert.window.level = NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 4)
         }
         alert.runModal()
