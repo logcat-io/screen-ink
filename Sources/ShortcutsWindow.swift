@@ -89,6 +89,7 @@ private final class FlippedView: NSView {
 
 final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
     private var recorders: [ShortcutRecorder] = []
+    private let registrationMessage = NSTextField(wrappingLabelWithString: "")
     private let message = NSTextField(wrappingLabelWithString: "")
 
     convenience init() {
@@ -100,6 +101,9 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         self.init(window: window)
         window.delegate = self
         build()
+        refreshRegistrationErrors()
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshRegistrationErrors),
+                                               name: HotKeyCenter.registrationDidChange, object: nil)
         window.center()
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: Shortcuts.didChange, object: nil)
     }
@@ -118,6 +122,9 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         intro.textColor = .secondaryLabelColor
         intro.preferredMaxLayoutWidth = 370
         stack.addArrangedSubview(intro)
+        registrationMessage.textColor = .systemRed
+        registrationMessage.preferredMaxLayoutWidth = 370
+        stack.addArrangedSubview(registrationMessage)
 
         for section in ShortcutAction.sections {
             let header = NSTextField(labelWithString: section.title)
@@ -209,8 +216,19 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         message.stringValue = ""
     }
 
+    @objc private func refreshRegistrationErrors() {
+        let errors = HotKeyCenter.shared.registrationErrors
+        registrationMessage.stringValue = errors.isEmpty ? "" :
+            errors.joined(separator: "\n") + "\n다른 앱이나 시스템이 사용 중일 수 있어. 다른 키 조합을 골라 줘."
+        registrationMessage.isHidden = errors.isEmpty
+    }
+
     @objc private func refreshAll() {
         recorders.forEach { $0.refresh() }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        recorders.forEach { $0.stopRecording() }
     }
 
     func windowWillClose(_ notification: Notification) {
