@@ -192,7 +192,7 @@ struct SettingsView: View {
             } label: {
                 Image(systemName: "questionmark")
                     .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 28, height: 28)
+                    .frame(width: 32, height: 32)
                     .background(Circle().fill(Color.primary.opacity(0.07)))
                     .overlay(Circle().strokeBorder(Color.primary.opacity(0.1)))
                     .contentShape(Circle())
@@ -220,17 +220,19 @@ struct SettingsView: View {
         return s.ghost ? "고스트 모드 · fn 누르고 그리기" : "쉬는 중"
     }
 
-    /// 화면 토글 네 개를 한 줄 칩으로. 켜져 있으면 강조색으로 채운다.
+    /// 화면 토글 네 개. 아이콘·이름·단축키를 세로로 쌓은 타일이라 이름이 길어도 줄이 바뀌지 않는다.
     private var screenChips: some View {
         HStack(spacing: 8) {
-            Chip(title: "고스트 모드", symbol: "eye.slash", shortcut: model.shortcut(.toggleGhost), isOn: s.ghost,
-                 help: "그림은 남기고 클릭은 아래 앱으로 통과. fn을 누른 동안만 그린다") { model.controller?.toggleGhost() }
-            Chip(title: "화이트보드", symbol: "rectangle.inset.filled", shortcut: model.shortcut(.whiteboard), isOn: s.whiteboard,
-                 help: "흰 바탕을 깔고 그 위에 그린다") { s.whiteboard.toggle() }
-            Chip(title: "손전등", symbol: "flashlight.on.fill", shortcut: model.shortcut(.flashlight), isOn: s.flashlight,
-                 help: "커서 주변만 밝게. Shift만 톡 눌러도 켜고 끈다") { s.flashlight.toggle() }
-            Chip(title: "커서 헤일로", symbol: "circle.dashed", shortcut: model.shortcut(.haloAnywhere), isOn: s.halo,
-                 help: "커서 둘레에 노란 원을 띄운다") { s.halo.toggle() }
+            ModeTile(title: "고스트 모드", symbol: "eye.slash", shortcut: model.shortcut(.toggleGhost), isOn: s.ghost,
+                     help: "그리기를 끝내도 그림을 화면에 남긴다. 클릭은 아래 앱으로 통과하고, fn을 누른 동안만 그린다") {
+                model.controller?.toggleGhost()
+            }
+            ModeTile(title: "화이트보드", symbol: "rectangle.inset.filled", shortcut: model.shortcut(.whiteboard), isOn: s.whiteboard,
+                     help: "흰 바탕을 깔고 그 위에 그린다") { s.whiteboard.toggle() }
+            ModeTile(title: "손전등", symbol: "flashlight.on.fill", shortcut: model.shortcut(.flashlight), isOn: s.flashlight,
+                     help: "커서 주변만 밝게. Shift만 톡 눌러도 켜고 끈다") { s.flashlight.toggle() }
+            ModeTile(title: "커서 헤일로", symbol: "circle.dashed", shortcut: model.shortcut(.haloAnywhere), isOn: s.halo,
+                     help: "커서 둘레에 노란 원을 띄운다. 그리기가 꺼져 있어도 보인다") { s.halo.toggle() }
         }
     }
 
@@ -366,16 +368,16 @@ struct SettingsView: View {
                     if index < Settings.slotCount - 1 { Spacer(minLength: 0) }
                 }
             }
-            HStack {
+            HStack(spacing: 8) {
                 Button {
                     ColorEditor.shared.edit(slot: s.colorIndex)
                 } label: {
                     Label("색 \(s.colorIndex + 1) 바꾸기", systemImage: "eyedropper")
                 }
-                Spacer()
-                Button("색 설정…") { model.controller?.openColors() }
+                Spacer(minLength: 8)
+                Button { model.controller?.openColors() } label: { Label("색 설정", systemImage: "slider.horizontal.3") }
             }
-            .controlSize(.small)
+            .buttonStyle(PanelButtonStyle())
         }
     }
 
@@ -409,21 +411,23 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Divider()
             HStack(spacing: 8) {
                 Button { model.controller?.clearAllScreens() } label: { Label("모두 지우기", systemImage: "trash") }
-                Button { model.controller?.saveAllScreens() } label: { Label("PNG 저장", systemImage: "square.and.arrow.down") }
-                Button { model.controller?.openShortcuts() } label: { Label("단축키…", systemImage: "keyboard") }
-                Spacer()
+                Button { model.controller?.saveAllScreens() } label: { Label("PNG로 저장", systemImage: "square.and.arrow.down") }
+                Button { model.controller?.openShortcuts() } label: { Label("단축키", systemImage: "keyboard") }
+                Spacer(minLength: 8)
                 Toggle("로그인 시 실행", isOn: Binding(get: { model.loginEnabled }, set: { _ in
                     model.controller?.toggleLoginItem()
                     model.refresh()
                 }))
                 .toggleStyle(.checkbox)
+                .font(.system(size: 12))
+                .fixedSize()
                 Button { model.controller?.quit() } label: { Label("종료", systemImage: "power") }
             }
-            .controlSize(.small)
+            .buttonStyle(PanelButtonStyle())
         }
     }
 
@@ -531,14 +535,43 @@ private struct PillButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .frame(height: 32)
             .background(Capsule().fill(active ? Color(nsColor: .systemRed) : Color.accentColor))
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 
-private struct Chip: View {
+/// 설정 패널의 보조 단추: 높이 28, 둥근 모서리, 옅은 바탕. 창이 키가 아니어도 색이 빠지지 않는다.
+private struct PanelButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(PanelLabelStyle())
+            .font(.system(size: 12, weight: .medium))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(configuration.isPressed ? 0.14 : 0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+private struct PanelLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            configuration.title
+        }
+    }
+}
+
+/// 화면 모드 타일: 위에 아이콘, 가운데 이름, 아래 단축키. 켜지면 강조색으로 채운다.
+private struct ModeTile: View {
     let title: String
     let symbol: String
     let shortcut: String?
@@ -548,23 +581,32 @@ private struct Chip: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            VStack(spacing: 5) {
                 Image(systemName: symbol)
+                    .font(.system(size: 16, weight: .medium))
+                    .frame(height: 20)
                 Text(title)
-                if let shortcut {
-                    Text(shortcut).font(.system(size: 10, weight: .medium, design: .rounded)).opacity(0.65)
-                }
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(shortcut ?? "단축키 없음")
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .lineLimit(1)
+                    .opacity(isOn ? 0.85 : 0.5)
             }
-            .font(.system(size: 12, weight: isOn ? .semibold : .regular))
             .foregroundStyle(isOn ? Color.white : Color.primary)
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 30)
-            .background(Capsule().fill(isOn ? Color.accentColor : Color.primary.opacity(0.06)))
-            .overlay(Capsule().strokeBorder(isOn ? Color.clear : Color.primary.opacity(0.1)))
-            .contentShape(Capsule())
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isOn ? Color.accentColor : Color.primary.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isOn ? Color.white.opacity(0.15) : Color.primary.opacity(0.09)))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "켬" : "끔")
     }
 }
 

@@ -271,19 +271,16 @@ struct Particle {
             let s = size * (0.6 + 0.4 * twinkle)
             Sprites.glint(color).draw(centeredAt: position, size: s * 4, angle: 0, alpha: fade * opacity * (0.5 + 0.5 * twinkle))
         case .code:
-            let image = GlyphCache.image(LaserEffect.codeGlyphs[seed % LaserEffect.codeGlyphs.count], color: color, size: size)
-            image.draw(at: CGPoint(x: position.x - image.size.width / 2, y: position.y - image.size.height / 2),
-                       from: .zero, operation: .sourceOver, fraction: fade * opacity)
+            GlyphCache.glyph(LaserEffect.codeGlyphs[seed % LaserEffect.codeGlyphs.count], color: color, size: size)
+                .draw(centeredAt: position, alpha: fade * opacity)
         case .binary:
             // 떨어지는 맨 아래 글자와 그 위로 점점 흐려지는 꼬리 셋. 글자마다 0.1초쯤마다 0과 1이 바뀐다.
             let tick = Int((now - born) * 10)
             for k in 0..<4 {
                 let bit = Particle.mix(seed &+ k &* 7349 &+ tick &* 31337) & 1
-                let image = GlyphCache.image(bit == 0 ? "0" : "1", color: color, size: size)
                 let alpha = fade * opacity * (1 - 0.25 * CGFloat(k))
-                let y = position.y + CGFloat(k) * size * 1.05
-                image.draw(at: CGPoint(x: position.x - image.size.width / 2, y: y - image.size.height / 2),
-                           from: .zero, operation: .sourceOver, fraction: alpha)
+                GlyphCache.glyph(bit == 0 ? "0" : "1", color: color, size: size)
+                    .draw(centeredAt: CGPoint(x: position.x, y: position.y + CGFloat(k) * size * 1.05), alpha: alpha)
             }
         case .none:
             break
@@ -378,6 +375,9 @@ enum Sprites {
         return make(k) { ctx, n in
             let m = CGPoint(x: n / 2, y: n / 2)
             let core = OKLab.lighten(c, 0.8)
+            // 흰 바탕에서 흰 반짝이가 사라지지 않게 가운데 둘레에 옅은 그늘을 먼저 깐다.
+            radial(ctx, center: m, radius: n * 0.3, [(0, NSColor(white: 0, alpha: 0.22).cgColor), (0.6, NSColor(white: 0, alpha: 0.12).cgColor),
+                                                   (1, NSColor(white: 0, alpha: 0).cgColor)])
             radial(ctx, center: m, radius: n * 0.5, [(0, core.cgColor), (0.2, core.cgColor), (0.32, c.cgColor), (0.55, c.withAlphaComponent(0.3).cgColor),
                                                    (1, c.withAlphaComponent(0).cgColor)])
         }
@@ -399,15 +399,27 @@ enum Sprites {
 /// 바탕이 밝든 어둡든 읽히게 반대 밝기의 옅은 번짐을 깐다.
 @MainActor
 enum GlyphCache {
-    private static var images: [String: NSImage] = [:]
+    struct Glyph {
+        let image: CGImage
+        let size: CGSize
+        func draw(centeredAt c: CGPoint, alpha: CGFloat) {
+            guard alpha > 0.01, let ctx = NSGraphicsContext.current?.cgContext else { return }
+            ctx.saveGState()
+            ctx.setAlpha(min(alpha, 1))
+            ctx.draw(image, in: CGRect(x: c.x - size.width / 2, y: c.y - size.height / 2, width: size.width, height: size.height))
+            ctx.restoreGState()
+        }
+    }
 
-    static func image(_ text: String, color: NSColor, size: CGFloat) -> NSImage {
+    private static var glyphs: [String: Glyph] = [:]
+
+    static func glyph(_ text: String, color: NSColor, size: CGFloat) -> Glyph {
         let c = color.usingColorSpace(.sRGB) ?? .white
         func q(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 15).rounded()) }
         let (r, g, b) = (q(c.redComponent), q(c.greenComponent), q(c.blueComponent))
         let key = "\(text)|\(r),\(g),\(b)|\(Int(size))"
-        if let hit = images[key] { return hit }
-        if images.count > 800 { images.removeAll() }
+        if let hit = glyphs[key] { return hit }
+        if glyphs.count > 800 { glyphs.removeAll() }
 
         let fill = NSColor(srgbRed: CGFloat(r) / 15, green: CGFloat(g) / 15, blue: CGFloat(b) / 15, alpha: 1)
         let light = Item.isLight(fill)
@@ -420,14 +432,20 @@ enum GlyphCache {
             .foregroundColor: fill,
             .shadow: shadow,
         ])
-        let pad: CGFloat = 4
+        let pad: CGFloat = 4, scale: CGFloat = 2
         let box = text.size()
-        let image = NSImage(size: NSSize(width: ceil(box.width + pad * 2), height: ceil(box.height + pad * 2)), flipped: false) { _ in
-            text.draw(at: CGPoint(x: pad, y: pad))
-            return true
-        }
-        images[key] = image
-        return image
+        let pointSize = CGSize(width: ceil(box.width + pad * 2), height: ceil(box.height + pad * 2))
+        let ctx = CGContext(data: nil, width: Int(pointSize.width * scale), height: Int(pointSize.height * scale),
+                            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.scaleBy(x: scale, y: scale)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        text.draw(at: CGPoint(x: pad, y: pad))
+        NSGraphicsContext.restoreGraphicsState()
+        let glyph = Glyph(image: ctx.makeImage()!, size: pointSize)
+        glyphs[key] = glyph
+        return glyph
     }
 }
 
@@ -480,25 +498,30 @@ enum LaserStroke {
         }
 
         // 조각 n은 samples[n-1] → samples[n]. 바로 앞 조각까지 겹쳐 그어 평평한 끝이 칠해진 곳 안에 떨어지게 한다.
+        // stride > 1이면 짚은 점을 건너뛰며 성기게 만든다(번짐처럼 넓고 흐린 층용).
         struct Piece { let path: CGPath?; let dot: CGPoint; let width: CGFloat; let color: NSColor; let alpha: CGFloat }
-        var pieces: [Piece] = []
-        func dot(_ sample: Sample, like piece: Piece) -> Piece {
-            Piece(path: nil, dot: sample.point, width: piece.width, color: piece.color, alpha: piece.alpha)
-        }
-        if samples.count == 1 {
-            let only = samples[0]
-            if only.alpha > 0 {
-                pieces.append(Piece(path: nil, dot: only.point, width: width(only.alpha, only.pressure),
-                                    color: color(at: 0), alpha: only.alpha))
+        func makePieces(stride step: Int) -> [Piece] {
+            var picked: [Sample] = []
+            for (n, sample) in samples.enumerated() where n % step == 0 || n == samples.count - 1 { picked.append(sample) }
+            var pieces: [Piece] = []
+            func dot(_ sample: Sample, like piece: Piece) -> Piece {
+                Piece(path: nil, dot: sample.point, width: piece.width, color: piece.color, alpha: piece.alpha)
             }
-        } else {
+            if picked.count == 1 {
+                let only = picked[0]
+                if only.alpha > 0 {
+                    pieces.append(Piece(path: nil, dot: only.point, width: width(only.alpha, only.pressure),
+                                        color: color(at: 0), alpha: only.alpha))
+                }
+                return pieces
+            }
             var previousDrawn = false
-            for n in 1..<samples.count {
-                let a = samples[n - 1], b = samples[n]
+            for n in 1..<picked.count {
+                let a = picked[n - 1], b = picked[n]
                 let alpha = (a.alpha + b.alpha) / 2
                 guard alpha > 0 else { previousDrawn = false; continue }
                 let path = CGMutablePath()
-                path.move(to: previousDrawn && n >= 2 ? samples[n - 2].point : a.point)
+                path.move(to: previousDrawn && n >= 2 ? picked[n - 2].point : a.point)
                 if previousDrawn, n >= 2 { path.addLine(to: a.point) }
                 path.addLine(to: b.point)
                 pieces.append(Piece(path: path, dot: b.point, width: width(alpha, (a.pressure + b.pressure) / 2),
@@ -506,9 +529,11 @@ enum LaserStroke {
                 previousDrawn = true
             }
             // 획의 처음(아직 안 사라졌으면)과 끝만 둥글게. 처음 점은 조각보다 먼저, 끝 점은 나중에 찍는다.
-            if let first = pieces.first, firstVisible == 0 { pieces.insert(dot(samples[0], like: first), at: 0) }
-            if let last = pieces.last, let end = samples.last { pieces.append(dot(end, like: last)) }
+            if let first = pieces.first, firstVisible == 0 { pieces.insert(dot(picked[0], like: first), at: 0) }
+            if let last = pieces.last, let end = picked.last { pieces.append(dot(end, like: last)) }
+            return pieces
         }
+        let pieces = makePieces(stride: 1)
         guard !pieces.isEmpty else { return }
 
         let reach = baseWidth * (look.glow ? 4.5 : 1.5) + 6
@@ -517,7 +542,7 @@ enum LaserStroke {
         let bounds = CGRect(x: xs.min()! - reach, y: ys.min()! - reach,
                             width: xs.max()! - xs.min()! + reach * 2, height: ys.max()! - ys.min()! + reach * 2)
 
-        func pass(widthScale: CGFloat, extra: CGFloat = 0, paint: (Piece) -> NSColor) {
+        func pass(_ pieces: [Piece], in ctx: CGContext, widthScale: CGFloat, extra: CGFloat = 0, paint: (Piece) -> NSColor) {
             ctx.saveGState()
             ctx.beginTransparencyLayer(in: bounds, auxiliaryInfo: nil)
             ctx.setBlendMode(.copy)
@@ -539,16 +564,38 @@ enum LaserStroke {
             ctx.endTransparencyLayer()
             ctx.restoreGState()
         }
+        func pass(widthScale: CGFloat, extra: CGFloat = 0, paint: (Piece) -> NSColor) {
+            pass(pieces, in: ctx, widthScale: widthScale, extra: extra, paint: paint)
+        }
         func tinted(_ color: NSColor, _ alpha: CGFloat) -> NSColor {
             color.withAlphaComponent(color.alphaComponent * alpha * look.opacity)
         }
 
-        // 네온: 겹겹이 번지는 빛(넓고 옅게 → 좁고 진하게) → 본 획 → 밝은 심지. 빛이 한 겹이면 띠처럼 보인다.
-        if look.glow {
-            for scale: CGFloat in [4.6, 3.8, 3.1, 2.5, 2.0, 1.6] {
-                pass(widthScale: scale) { tinted($0.color, $0.alpha * 0.055) }
+        /// 네온 번짐: 넓고 옅은 층을 겹친다. 흐린 빛이라 화면 해상도의 1/3쯤 되는 버퍼에 성기게 그린 뒤 늘려 얹는다.
+        /// 늘릴 때 보간이 층 경계를 한 번 더 뭉개서 띠가 덜 보이고, 픽셀 수가 줄어 긴 획도 가볍다.
+        func drawGlow() {
+            let deviceScale = max(1, abs(ctx.userSpaceToDeviceSpaceTransform.a))
+            let density = min(deviceScale, max(0.35, deviceScale * 0.4))
+            let w = Int(ceil(bounds.width * density)), h = Int(ceil(bounds.height * density))
+            guard w > 0, h > 0,
+                  let buffer = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            buffer.scaleBy(x: density, y: density)
+            buffer.translateBy(x: -bounds.minX, y: -bounds.minY)
+            let coarse = makePieces(stride: 4)
+            for scale: CGFloat in [4.6, 3.6, 2.7, 2.0, 1.5] {
+                pass(coarse, in: buffer, widthScale: scale) { tinted($0.color, $0.alpha * 0.065) }
             }
+            guard let image = buffer.makeImage() else { return }
+            ctx.saveGState()
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: bounds)
+            ctx.restoreGState()
         }
+
+        // 네온: 겹겹이 번지는 빛(넓고 옅게 → 좁고 진하게) → 본 획 → 밝은 심지. 빛이 한 겹이면 띠처럼 보인다.
+        if look.glow { drawGlow() }
         // 흑백: 본 획 아래에 그 자리 색과 반대 밝기의 테두리를 깐다.
         if gradient.invertedEdge { pass(widthScale: 1, extra: 3) { tinted(LaserGradient.inverted($0.color), $0.alpha) } }
         pass(widthScale: 1) { tinted($0.color, $0.alpha) }

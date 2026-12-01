@@ -135,6 +135,11 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         overlays.forEach { $0.canvas.commitText() }
         drawing = false
         updateVisibility()
+        // 고스트 모드면 그리기를 끝내도 그림이 남는다. 모르고 켜 둔 사람은 "안 지워진다"고 느끼니 이유와 끄는 법을 알려 준다.
+        if settings.ghost, overlays.contains(where: { !$0.canvas.items.isEmpty }) {
+            let off = Shortcuts.shared.combo(for: .toggleGhost).map { " · \($0.display)로 끄면 사라져" } ?? ""
+            overlayUnderMouse()?.canvas.showHint("고스트 모드라 그림을 남겨 뒀어\(off)", duration: 3)
+        }
         if restoreFocus, let app = previousApp, !app.isTerminated { app.activate(options: []) }
         previousApp = nil
     }

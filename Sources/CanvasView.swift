@@ -612,6 +612,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         currentTimes = []
         handIndex = nil
         erasing = false
+        needsDisplay = true
     }
 
     func undo() {
