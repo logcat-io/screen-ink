@@ -297,95 +297,132 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     /// 점마다 시각이 있는 펜 획을 꼬리부터 흐리고 가늘게 그린다.
     /// 같은 투명도 단계의 구간을 한 경로로 묶어 그려서, 구간 이음매마다 진한 점이 찍히지 않게 한다.
-    /// 레이저 획 하나. 점마다 그린 시각에 따라 흐려지고 가늘어진다.
-    /// 진하기(16단계)와 그라데이션 칸(한 바퀴 48칸)이 같은 점끼리 한 경로로 묶어 그린다.
-    /// 경로 사이 이음매는 평평하게 두고(겹친 자리가 진해지지 않게) 획 양 끝만 둥글게 찍는다.
+    /// 레이저 획 하나. 점마다 그린 시각에 따라 흐려지고 가늘어지며, 그라데이션이면 점마다 색이 이어서 바뀐다.
+    ///
+    /// 점 사이 짧은 구간을 하나씩 긋되, 투명 레이어 안에서 덮어쓰기(copy)로 그린다.
+    /// 구간마다 앞 구간까지 한 칸 겹쳐 긋고 끝은 평평하게 둔다. 겹친 자리는 새 구간이 덮으니 진해지지 않고,
+    /// 평평한 끝이 이미 칠해진 곳 안에 떨어져서 틈(머리카락 같은 선)도, 둥근 끝의 비늘 무늬도 안 생긴다.
+    /// 색·진하기는 구간마다 조금씩만 달라서 이어 붙인 티가 안 난다. 둥근 끝은 획의 처음과 끝에만 찍는다.
+    /// 화면에 남은(아직 다 안 사라진) 점만 그리므로 구간 수는 많아야 백 개 남짓이다.
     private func drawFadingStroke(_ item: Item, times: [TimeInterval], look: LaserLook, now: TimeInterval) {
         guard case let .stroke(points, pressures, arrow) = item.shape, points.count == times.count,
-              let firstPoint = points.first else { return }
+              !points.isEmpty, let ctx = NSGraphicsContext.current?.cgContext else { return }
         let gradient = look.gradient
-        let opacity = look.opacity
-        let glow = look.glow
-        let steps: CGFloat = 16
-        let colorSteps: CGFloat = 48
-        func level(_ index: Int) -> CGFloat {
-            (fadeAlpha(finishedAt: times[index], now: now) * steps).rounded(.up) / steps
-        }
+        let uniformPressure = pressures.allSatisfy { $0 == 1 }
+        let alphas = times.map { fadeAlpha(finishedAt: $0, now: now) }
+        guard let firstVisible = alphas.firstIndex(where: { $0 > 0 }) else { return }
+
         var distance = [CGFloat](repeating: 0, count: points.count)
         for i in points.indices.dropFirst() {
             distance[i] = distance[i - 1] + hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)
         }
-        func bucket(_ index: Int) -> Int {
-            gradient.isSolid ? 0 : Int(distance[index] / LaserGradient.period * colorSteps)
-        }
-        func base(_ bucket: Int) -> NSColor {
-            gradient.isSolid ? item.color : gradient.color(at: (CGFloat(bucket) + 0.5) / colorSteps, fallback: item.color)
-        }
-        func paint(_ color: NSColor, _ alpha: CGFloat) -> NSColor {
-            color.withAlphaComponent(color.alphaComponent * alpha * opacity)
+        func color(at d: CGFloat) -> NSColor {
+            gradient.isSolid ? item.color : gradient.color(at: d / LaserGradient.period, fallback: item.color)
         }
         func width(_ alpha: CGFloat, _ pressure: CGFloat) -> CGFloat {
-            let base = pressures.allSatisfy({ $0 == 1 }) ? item.width : item.width * (0.2 + 0.8 * pressure)
+            let base = uniformPressure ? item.width : item.width * (0.2 + 0.8 * pressure)
             return max(0.5, base * (0.35 + 0.65 * alpha))
         }
-        func dot(_ p: CGPoint, _ w: CGFloat) {
-            NSBezierPath(ovalIn: CGRect(x: p.x - w / 2, y: p.y - w / 2, width: w, height: w)).fill()
-        }
 
-        struct Run { let path: NSBezierPath; let width: CGFloat; let color: NSColor; let alpha: CGFloat; let ends: [CGPoint] }
-        var runs: [Run] = []
-        if points.count == 1 {
-            let alpha = level(0)
-            guard alpha > 0 else { return }
-            let path = NSBezierPath()
-            path.move(to: firstPoint)
-            runs.append(Run(path: path, width: width(alpha, pressures[0]), color: base(0), alpha: alpha, ends: [firstPoint]))
-        }
-        var start = 0
-        while start < points.count - 1 {
-            let alpha = level(start + 1), colorBucket = bucket(start + 1)
-            var end = start + 1
-            while end + 1 < points.count, level(end + 1) == alpha, bucket(end + 1) == colorBucket { end += 1 }
-            if alpha > 0 {
-                let path = NSBezierPath()
-                path.move(to: points[start])
-                for i in (start + 1)...end {
-                    let (c1, c2) = Item.curveControls(points, to: i)
-                    path.curve(to: points[i], controlPoint1: c1, controlPoint2: c2)
+        // 곡선을 1.5pt 간격으로 촘촘히 짚어서 색·진하기·굵기를 짚은 점마다 보간한다.
+        // 마우스 점 사이가 벌어져도 색이 계단처럼 바뀌지 않는다.
+        // 한 가지 색이면 진하기·굵기만 천천히 바뀌니 조금 성기게 짚어도 된다.
+        let sampleSpacing: CGFloat = gradient.isSolid ? 3 : 1.5
+        struct Sample { let point: CGPoint; let alpha: CGFloat; let pressure: CGFloat; let distance: CGFloat }
+        var samples: [Sample] = []
+        let startIndex = max(0, firstVisible - 1)
+        samples.append(Sample(point: points[startIndex], alpha: alphas[startIndex], pressure: pressures[startIndex],
+                              distance: distance[startIndex]))
+        if points.count > 1 {
+            for i in (startIndex + 1)..<points.count {
+                let a = points[i - 1], b = points[i]
+                let (c1, c2) = Item.curveControls(points, to: i)
+                let steps = max(1, Int((distance[i] - distance[i - 1]) / sampleSpacing))
+                for k in 1...steps {
+                    let u = CGFloat(k) / CGFloat(steps), v = 1 - u
+                    let point = CGPoint(
+                        x: v * v * v * a.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * b.x,
+                        y: v * v * v * a.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * b.y)
+                    samples.append(Sample(point: point, alpha: alphas[i - 1] + (alphas[i] - alphas[i - 1]) * u,
+                                          pressure: pressures[i - 1] + (pressures[i] - pressures[i - 1]) * u,
+                                          distance: distance[i - 1] + (distance[i] - distance[i - 1]) * u))
                 }
-                Item.style(path, 1)
-                path.lineCapStyle = .butt
-                let pressure = pressures[start...end].reduce(0, +) / CGFloat(end - start + 1)
-                let ends = [start, end].filter { $0 == 0 || $0 == points.count - 1 }.map { points[$0] }
-                runs.append(Run(path: path, width: width(alpha, pressure), color: base(colorBucket), alpha: alpha, ends: ends))
-            }
-            start = end
-        }
-
-        // 네온: 넓고 옅은 번짐 → 본 획 → 가운데 흰 심지 순서로 겹친다.
-        var passes: [(scale: CGFloat, color: (Run) -> NSColor)] = []
-        if glow { passes.append((2.8, { paint($0.color, $0.alpha * 0.28) })) }
-        passes.append((1, { paint($0.color, $0.alpha) }))
-        if glow { passes.append((0.3, { paint(.white, $0.alpha * 0.7) })) }
-        for pass in passes {
-            for run in runs {
-                let color = pass.color(run)
-                let w = run.width * pass.scale
-                if !run.path.isEmpty, run.path.elementCount > 1 {
-                    run.path.lineWidth = w
-                    color.setStroke()
-                    run.path.stroke()
-                }
-                color.setFill()
-                for p in run.ends { dot(p, w) }
             }
         }
 
-        let headAlpha = level(points.count - 1)
-        if arrow, headAlpha > 0 {
-            let color = paint(base(bucket(points.count - 1)), headAlpha)
-            color.setFill()
-            color.setStroke()
+        // 조각 n은 samples[n-1] → samples[n]. 바로 앞 조각까지 겹쳐 그어 평평한 끝이 칠해진 곳 안에 떨어지게 한다.
+        struct Piece { let path: CGPath?; let dot: CGPoint; let width: CGFloat; let color: NSColor; let alpha: CGFloat }
+        var pieces: [Piece] = []
+        func dot(_ sample: Sample, like piece: Piece) -> Piece {
+            Piece(path: nil, dot: sample.point, width: piece.width, color: piece.color, alpha: piece.alpha)
+        }
+        if samples.count == 1 {
+            let only = samples[0]
+            if only.alpha > 0 {
+                pieces.append(Piece(path: nil, dot: only.point, width: width(only.alpha, only.pressure),
+                                    color: color(at: 0), alpha: only.alpha))
+            }
+        } else {
+            var previousDrawn = false
+            for n in 1..<samples.count {
+                let a = samples[n - 1], b = samples[n]
+                let alpha = (a.alpha + b.alpha) / 2
+                guard alpha > 0 else { previousDrawn = false; continue }
+                let path = CGMutablePath()
+                path.move(to: previousDrawn && n >= 2 ? samples[n - 2].point : a.point)
+                if previousDrawn, n >= 2 { path.addLine(to: a.point) }
+                path.addLine(to: b.point)
+                pieces.append(Piece(path: path, dot: b.point, width: width(alpha, (a.pressure + b.pressure) / 2),
+                                    color: color(at: (a.distance + b.distance) / 2), alpha: alpha))
+                previousDrawn = true
+            }
+            // 획의 처음(아직 안 사라졌으면)과 끝만 둥글게. 처음 점은 조각보다 먼저, 끝 점은 나중에 찍는다.
+            if let first = pieces.first, firstVisible == 0 { pieces.insert(dot(samples[0], like: first), at: 0) }
+            if let last = pieces.last, let end = samples.last { pieces.append(dot(end, like: last)) }
+        }
+        guard !pieces.isEmpty else { return }
+
+        let reach = item.width * (look.glow ? 3 : 1.5) + 4
+        let visible = points[max(0, firstVisible - 1)...]
+        let xs = visible.map(\.x), ys = visible.map(\.y)
+        let bounds = CGRect(x: xs.min()! - reach, y: ys.min()! - reach,
+                            width: xs.max()! - xs.min()! + reach * 2, height: ys.max()! - ys.min()! + reach * 2)
+
+        func pass(widthScale: CGFloat, paint: (Piece) -> NSColor) {
+            ctx.saveGState()
+            ctx.beginTransparencyLayer(in: bounds, auxiliaryInfo: nil)
+            ctx.setBlendMode(.copy)
+            ctx.setLineCap(.butt)
+            ctx.setLineJoin(.round)
+            for piece in pieces {
+                let c = paint(piece).cgColor
+                let w = piece.width * widthScale
+                if let path = piece.path {
+                    ctx.addPath(path)
+                    ctx.setLineWidth(w)
+                    ctx.setStrokeColor(c)
+                    ctx.strokePath()
+                } else {
+                    ctx.setFillColor(c)
+                    ctx.fillEllipse(in: CGRect(x: piece.dot.x - w / 2, y: piece.dot.y - w / 2, width: w, height: w))
+                }
+            }
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
+        }
+        func tinted(_ color: NSColor, _ alpha: CGFloat) -> NSColor {
+            color.withAlphaComponent(color.alphaComponent * alpha * look.opacity)
+        }
+
+        // 네온: 넓고 옅은 번짐 → 본 획 → 가운데 흰 심지.
+        if look.glow { pass(widthScale: 2.8) { tinted($0.color, $0.alpha * 0.28) } }
+        pass(widthScale: 1) { tinted($0.color, $0.alpha) }
+        if look.glow { pass(widthScale: 0.3) { tinted(.white, $0.alpha * 0.7) } }
+
+        if arrow, let headAlpha = alphas.last, headAlpha > 0 {
+            let c = tinted(color(at: distance[points.count - 1]), headAlpha)
+            c.setFill()
+            c.setStroke()
             Item.drawArrowHead(from: Item.point(in: points, before: max(12, item.width * 3)),
                                to: points[points.count - 1], width: item.width)
         }
