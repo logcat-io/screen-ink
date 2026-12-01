@@ -253,8 +253,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             laserLength = 0
             emitCarry = 0
             currentLook = .current
-        case .line, .arrow, .rect, .ellipse:
-            current = shapeItem(from: p, to: p, constrain: false)
+        case .line, .arrow, .rect, .roundRect, .circle, .ellipse:
+            current = shapeItem(from: p, to: p, modifiers: [])
         case .text:
             beginText(at: p)
         case .hand:
@@ -289,8 +289,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
                     laserLength += hypot(p.x - last.x, p.y - last.y)
                 }
             }
-        case .line, .arrow, .rect, .ellipse:
-            current = shapeItem(from: dragStart, to: p, constrain: event.modifierFlags.contains(.shift))
+        case .line, .arrow, .rect, .roundRect, .circle, .ellipse:
+            current = shapeItem(from: dragStart, to: p, modifiers: event.modifierFlags)
         case .hand:
             guard let i = handIndex, items.indices.contains(i) else { return }
             items[i].offset(dx: p.x - lastDrag.x, dy: p.y - lastDrag.y)
@@ -318,7 +318,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
                                  arrow: event.modifierFlags.contains(.option) && points.count > 1)
         case let .line(a, b, _):
             if hypot(b.x - a.x, b.y - a.y) < 3 { return }
-        case let .rect(r), let .ellipse(r):
+        case let .rect(r), let .roundedRect(r), let .ellipse(r):
             if r.width < 3, r.height < 3 { return }
         default:
             break
@@ -461,29 +461,39 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         needsDisplay = true
     }
 
-    private func shapeItem(from a: CGPoint, to target: CGPoint, constrain: Bool) -> Item {
+    /// 선·도형 하나. Shift: 선은 45° 단위, 상자 도형은 정사각형·원. ⌥: 누른 점을 가운데로 두고 키운다.
+    private func shapeItem(from a: CGPoint, to target: CGPoint, modifiers: NSEvent.ModifierFlags) -> Item {
         var b = target
         let tool = settings.tool
-        if constrain {
-            if tool == .line || tool == .arrow {
+        let constrain = modifiers.contains(.shift) || tool == .circle
+        if tool == .line || tool == .arrow {
+            if modifiers.contains(.shift) {
                 let step: CGFloat = .pi / 4
                 let angle = (atan2(b.y - a.y, b.x - a.x) / step).rounded() * step
                 let length = hypot(b.x - a.x, b.y - a.y)
                 b = CGPoint(x: a.x + length * cos(angle), y: a.y + length * sin(angle))
-            } else {
-                let side = max(abs(b.x - a.x), abs(b.y - a.y))
-                b = CGPoint(x: a.x + (b.x >= a.x ? side : -side), y: a.y + (b.y >= a.y ? side : -side))
             }
+            return Item(shape: .line(from: a, to: b, arrow: tool == .arrow), color: settings.color, width: settings.width)
         }
-        let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+        var dx = b.x - a.x, dy = b.y - a.y
+        if constrain {
+            let side = max(abs(dx), abs(dy))
+            dx = dx >= 0 ? side : -side
+            dy = dy >= 0 ? side : -side
+        }
+        let rect: CGRect
+        if modifiers.contains(.option) {
+            rect = CGRect(x: a.x - abs(dx), y: a.y - abs(dy), width: abs(dx) * 2, height: abs(dy) * 2)
+        } else {
+            rect = CGRect(x: min(a.x, a.x + dx), y: min(a.y, a.y + dy), width: abs(dx), height: abs(dy))
+        }
         let shape: Item.Shape
         switch tool {
-        case .line: shape = .line(from: a, to: b, arrow: false)
-        case .arrow: shape = .line(from: a, to: b, arrow: true)
         case .rect: shape = .rect(rect)
+        case .roundRect: shape = .roundedRect(rect)
         default: shape = .ellipse(rect)
         }
-        return Item(shape: shape, color: settings.color, width: settings.width)
+        return Item(shape: shape, color: settings.color, width: settings.width, fill: settings.shapeFill)
     }
 
     private func erase(at p: CGPoint) {
@@ -533,6 +543,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         switch action {
         case .flashlight: settings.flashlight.toggle()
+        case .shapeFill:
+            let all = ShapeFill.allCases
+            settings.shapeFill = all[((all.firstIndex(of: settings.shapeFill) ?? 0) + 1) % all.count]
+            showHint("도형 채우기: \(settings.shapeFill.title)")
         case .halo:
             settings.halo.toggle()
             showHint(settings.halo ? "커서 헤일로 켬" : "커서 헤일로 끔")
@@ -704,18 +718,43 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     }
 
     /// 메뉴의 copy: 셀렉터를 받지 않는다. 그래야 ⌘C를 다른 동작에 재지정해도 Edit 메뉴가 가로채지 않는다.
+    enum SnapshotError: LocalizedError {
+        case empty, renderFailed
+        case writeFailed(Error)
+
+        var errorDescription: String? {
+            switch self {
+            case .empty: return "저장할 그림이 없어."
+            case .renderFailed: return "그림을 이미지로 만들지 못했어."
+            case let .writeFailed(error): return "파일을 쓰지 못했어: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// 마지막 copyDrawings·saveSnapshot이 실패한 이유. 성공하면 nil.
+    private(set) var lastSnapshotError: SnapshotError?
+
     func copyDrawings() {
         commitText()
-        guard !items.isEmpty, let result = render() else { return NSSound.beep() }
+        guard !items.isEmpty else { lastSnapshotError = .empty; showHint("복사할 그림이 없어"); return NSSound.beep() }
+        guard let result = render() else { lastSnapshotError = .renderFailed; return NSSound.beep() }
+        lastSnapshotError = nil
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([result.image])
         NSSound(named: "Tink")?.play()
+        showHint("그림을 클립보드에 복사했어")
     }
 
     @discardableResult
     func saveSnapshot() -> URL? {
         commitText()
-        guard !items.isEmpty, let result = render() else {
+        guard !items.isEmpty else {
+            lastSnapshotError = .empty
+            NSSound.beep()
+            return nil
+        }
+        guard let result = render() else {
+            lastSnapshotError = .renderFailed
             NSSound.beep()
             return nil
         }
@@ -730,9 +769,11 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         do {
             try result.png.write(to: url)
+            lastSnapshotError = nil
             NSSound(named: "Pop")?.play()
             return url
         } catch {
+            lastSnapshotError = .writeFailed(error)
             NSLog("ScreenInk: snapshot save failed: %@", error.localizedDescription)
             NSSound.beep()
             return nil

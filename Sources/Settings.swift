@@ -1,7 +1,7 @@
 import AppKit
 
 enum Tool: String, CaseIterable {
-    case pen, laser, line, arrow, rect, ellipse, text, eraser, hand
+    case pen, laser, line, arrow, rect, roundRect, circle, ellipse, text, eraser, hand
 
     var symbol: String {
         switch self {
@@ -10,10 +10,36 @@ enum Tool: String, CaseIterable {
         case .line: return "line.diagonal"
         case .arrow: return "arrow.up.right"
         case .rect: return "rectangle"
-        case .ellipse: return "circle"
+        case .roundRect: return "app"
+        case .circle: return "circle"
+        case .ellipse: return "oval"
         case .text: return "textformat"
         case .eraser: return "eraser"
         case .hand: return "hand.raised"
+        }
+    }
+
+    /// 사각형·원처럼 끌어서 상자를 만드는 도형인가.
+    var isBoxShape: Bool { self == .rect || self == .roundRect || self == .circle || self == .ellipse }
+}
+
+/// 닫힌 도형(사각형·원)의 속 채우기.
+enum ShapeFill: String, CaseIterable {
+    case none, soft, solid
+
+    var title: String {
+        switch self {
+        case .none: return "윤곽선"
+        case .soft: return "반투명"
+        case .solid: return "채움"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .none: return "square.dashed"
+        case .soft: return "square.lefthalf.filled"
+        case .solid: return "square.fill"
         }
     }
 }
@@ -50,6 +76,7 @@ final class Settings {
     var laserOpacity: Double { didSet { defaults.set(laserOpacity, forKey: "laserOpacity"); notify() } }
     var laserGlow: Bool { didSet { defaults.set(laserGlow, forKey: "laserGlow"); notify() } }
     var laserEffect: LaserEffect { didSet { defaults.set(laserEffect.rawValue, forKey: "laserEffect"); notify() } }
+    var shapeFill: ShapeFill { didSet { defaults.set(shapeFill.rawValue, forKey: "shapeFill"); notify() } }
     static let laserOpacityRange: ClosedRange<Double> = 0.2...1
     /// 숫자 키 1–8에 붙는 색 8칸. 칸마다 바꿀 수 있고 반투명도 된다.
     var palette: [NSColor] { didSet { defaults.set(palette.map(\.hexString), forKey: "palette"); notify() } }
@@ -71,7 +98,7 @@ final class Settings {
         let index = d.object(forKey: "colorIndex") as? Int ?? 0
         colorIndex = (0..<Settings.slotCount).contains(index) ? index : 0
         let saved = (d.stringArray(forKey: "palette") ?? []).compactMap(NSColor.init(hex:))
-        palette = saved.count == Settings.slotCount ? saved : PalettePreset.standard.colors
+        palette = saved.count == Settings.slotCount ? PalettePreset.upgraded(saved) : PalettePreset.standard.colors
         width = CGFloat(Self.number(d, "width", fallback: 4, range: 1...40))
         eraserRadius = CGFloat(Self.number(d, "eraserRadius", fallback: 16, range: 4...150))
         flashlightRadius = CGFloat(Self.number(d, "flashlightRadius", fallback: 120, range: 30...800))
@@ -83,6 +110,7 @@ final class Settings {
         laserOpacity = Self.number(d, "laserOpacity", fallback: 1, range: Self.laserOpacityRange)
         laserGlow = d.bool(forKey: "laserGlow")
         laserEffect = LaserEffect(rawValue: d.string(forKey: "laserEffect") ?? "") ?? .none
+        shapeFill = ShapeFill(rawValue: d.string(forKey: "shapeFill") ?? "") ?? .none
     }
 
     private static func number(_ defaults: UserDefaults, _ key: String, fallback: Double,

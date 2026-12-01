@@ -74,14 +74,14 @@ struct KeyCombo: Codable, Hashable {
 
 enum ShortcutAction: String, CaseIterable {
     case toggleDrawing, toggleGhost, haloAnywhere
-    case pen, laser, line, arrow, rect, ellipse, text, eraser, hand, flashlight, halo
+    case pen, laser, line, arrow, rect, roundRect, circle, ellipse, shapeFill, text, eraser, hand, flashlight, halo
     case laserColor, laserEffect, laserGlow
     case color1, color2, color3, color4, color5, color6, color7, color8
     case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, clearAll, copy, save, settings, exit
 
     static let sections: [(title: String, actions: [ShortcutAction])] = [
         ("어디서나", [.toggleDrawing, .toggleGhost, .haloAnywhere]),
-        ("도구", [.pen, .laser, .line, .arrow, .rect, .ellipse, .text, .eraser, .hand, .flashlight, .halo]),
+        ("도구", [.pen, .laser, .line, .arrow, .rect, .roundRect, .circle, .ellipse, .shapeFill, .text, .eraser, .hand, .flashlight, .halo]),
         ("레이저 꾸미기", [.laserColor, .laserEffect, .laserGlow]),
         ("색", [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
         ("편집", [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .clearAll, .copy, .save, .settings, .exit]),
@@ -106,8 +106,11 @@ enum ShortcutAction: String, CaseIterable {
         case .laser: return "레이저 (스르륵 사라지는 펜)"
         case .line: return "선"
         case .arrow: return "화살표"
-        case .rect: return "사각형"
-        case .ellipse: return "원"
+        case .rect: return "사각형 (Shift: 정사각형)"
+        case .roundRect: return "둥근 사각형"
+        case .circle: return "원"
+        case .ellipse: return "타원 (Shift: 원)"
+        case .shapeFill: return "도형 채우기 바꾸기 (윤곽선 → 반투명 → 채움)"
         case .text: return "텍스트"
         case .eraser: return "지우개"
         case .hand: return "이동"
@@ -149,7 +152,10 @@ enum ShortcutAction: String, CaseIterable {
         case .line: return KeyCombo(kVK_ANSI_L)
         case .arrow: return KeyCombo(kVK_ANSI_A)
         case .rect: return KeyCombo(kVK_ANSI_R)
-        case .ellipse: return KeyCombo(kVK_ANSI_O)
+        case .roundRect: return KeyCombo(kVK_ANSI_R, .shift)
+        case .circle: return KeyCombo(kVK_ANSI_O)
+        case .ellipse: return KeyCombo(kVK_ANSI_O, .shift)
+        case .shapeFill: return KeyCombo(kVK_ANSI_F, .shift)
         case .text: return KeyCombo(kVK_ANSI_T)
         case .eraser: return KeyCombo(kVK_ANSI_E)
         case .hand: return KeyCombo(kVK_ANSI_H)

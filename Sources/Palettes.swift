@@ -47,6 +47,13 @@ struct PalettePreset {
 
     static let standard = all[0]
 
+    /// 0.9.x까지의 기본 팔레트. 그대로 쓰고 있었다면 새 기본으로 바꿔 준다(직접 고친 칸이 있으면 손대지 않는다).
+    static let legacyStandard = ["FF3B30", "FF9500", "FFD60A", "34C759", "0A84FF", "AF52DE", "FFFFFF", "000000"]
+
+    static func upgraded(_ saved: [NSColor]) -> [NSColor] {
+        saved.map(\.hexString) == legacyStandard ? standard.colors : saved
+    }
+
     func matches(_ colors: [NSColor]) -> Bool {
         colors.map(\.hexString) == self.colors.map(\.hexString)
     }

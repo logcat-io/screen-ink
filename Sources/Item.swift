@@ -6,6 +6,7 @@ struct Item {
         case stroke(points: [CGPoint], pressures: [CGFloat], arrow: Bool)
         case line(from: CGPoint, to: CGPoint, arrow: Bool)
         case rect(CGRect)
+        case roundedRect(CGRect)
         case ellipse(CGRect)
         case text(String, origin: CGPoint, size: CGFloat)
         case badge(Int, center: CGPoint)
@@ -14,6 +15,12 @@ struct Item {
     var shape: Shape
     var color: NSColor
     var width: CGFloat
+    /// 사각형·원의 속 채우기. 다른 모양은 무시한다.
+    var fill: ShapeFill = .none
+
+    static func cornerRadius(_ r: CGRect, width: CGFloat) -> CGFloat {
+        min(min(r.width, r.height) * 0.22, 22 + width)
+    }
 
     static func textAttributes(size: CGFloat, color: NSColor) -> [NSAttributedString.Key: Any] {
         [.font: NSFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: color]
@@ -53,13 +60,12 @@ struct Item {
             path.stroke()
             if arrow { Item.drawArrowHead(from: a, to: b, width: width) }
         case let .rect(r):
-            let path = NSBezierPath(rect: r)
-            Item.style(path, width)
-            path.stroke()
+            drawClosed(NSBezierPath(rect: r))
+        case let .roundedRect(r):
+            let radius = Item.cornerRadius(r, width: width)
+            drawClosed(NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius))
         case let .ellipse(r):
-            let path = NSBezierPath(ovalIn: r)
-            Item.style(path, width)
-            path.stroke()
+            drawClosed(NSBezierPath(ovalIn: r))
         case let .text(string, origin, size):
             NSAttributedString(string: string, attributes: Item.textAttributes(size: size, color: color)).draw(at: origin)
         case let .badge(number, center):
@@ -72,6 +78,19 @@ struct Item {
             let size = label.size()
             label.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2))
         }
+    }
+
+    private func drawClosed(_ path: NSBezierPath) {
+        switch fill {
+        case .none: break
+        case .soft:
+            color.withAlphaComponent(color.alphaComponent * 0.22).setFill()
+            path.fill()
+        case .solid:
+            path.fill()
+        }
+        Item.style(path, width)
+        path.stroke()
     }
 
     static func style(_ path: NSBezierPath, _ width: CGFloat) {
@@ -188,6 +207,9 @@ struct Item {
             return path
         case let .rect(r):
             return CGPath(rect: r, transform: nil)
+        case let .roundedRect(r):
+            let radius = min(Item.cornerRadius(r, width: width), r.width / 2, r.height / 2)
+            return CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil)
         case let .ellipse(r):
             return CGPath(ellipseIn: r, transform: nil)
         case .text, .badge:
@@ -210,6 +232,7 @@ struct Item {
     func hit(_ point: CGPoint, tolerance: CGFloat) -> Bool {
         if let box { return box.insetBy(dx: -tolerance, dy: -tolerance).contains(point) }
         guard let outline else { return false }
+        if fill != .none, outline.contains(point) { return true }
         return outline
             .copy(strokingWithWidth: width + tolerance * 2, lineCap: .round, lineJoin: .round, miterLimit: 10)
             .contains(point)
@@ -224,6 +247,8 @@ struct Item {
             shape = .line(from: move(a), to: move(b), arrow: arrow)
         case let .rect(r):
             shape = .rect(r.offsetBy(dx: dx, dy: dy))
+        case let .roundedRect(r):
+            shape = .roundedRect(r.offsetBy(dx: dx, dy: dy))
         case let .ellipse(r):
             shape = .ellipse(r.offsetBy(dx: dx, dy: dy))
         case let .text(string, origin, size):
