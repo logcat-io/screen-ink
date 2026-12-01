@@ -292,7 +292,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         case .line, .arrow, .rect, .ellipse:
             current = shapeItem(from: dragStart, to: p, constrain: event.modifierFlags.contains(.shift))
         case .hand:
-            guard let i = handIndex else { return }
+            guard let i = handIndex, items.indices.contains(i) else { return }
             items[i].offset(dx: p.x - lastDrag.x, dy: p.y - lastDrag.y)
             lastDrag = p
         default:
@@ -710,8 +710,17 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         redoStack.removeAll()
     }
 
+    /// 누르고 있던 손짓을 버린다. 실행 취소·지우기로 그림 배열이 바뀌면 들고 있던 번호나 그리던 획이 어긋난다.
+    private func cancelGesture() {
+        current = nil
+        currentTimes = []
+        handIndex = nil
+        erasing = false
+    }
+
     func undo() {
         commitText()
+        cancelGesture()
         guard let previous = undoStack.popLast() else { return NSSound.beep() }
         redoStack.append(items)
         items = previous
@@ -719,6 +728,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     }
 
     func redo() {
+        cancelGesture()
         guard let next = redoStack.popLast() else { return NSSound.beep() }
         undoStack.append(items)
         items = next
@@ -727,6 +737,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     func clearAll() {
         commitText()
+        cancelGesture()
         fading.removeAll()
         particles.removeAll()
         needsDisplay = true
