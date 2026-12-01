@@ -1,0 +1,301 @@
+<p align="center">
+  <img src="Resources/logo.png" width="160" alt="ScreenInk logo">
+</p>
+
+<h1 align="center">ScreenInk</h1>
+
+<p align="center">A macOS menu bar app for drawing on top of your screen</p>
+
+<p align="center"><a href="README.md">한국어</a> · <b>English</b></p>
+
+<p align="center"><img src="docs/images/hero.png" alt="Rectangle, arrow, text, numbered badges and a highlighter drawn over an app window, with a rainbow laser scattering stars. The tool panel sits on the left."></p>
+
+Draw pens, arrows, shapes and text over whatever is on screen while you present or record. I used [ScreenBrush](https://apps.apple.com/app/screenbrush/id1233965871) and wanted something I could adjust to my own hands, so I rebuilt the same behavior from scratch. I did not read or copy the original's code or assets. I worked only from its App Store description and its bundle metadata (Info.plist and the file list).
+
+> The app's interface is in Korean. This README gives each Korean label with its English meaning the first time it comes up.
+
+## Features
+
+- **Drawing**: pen, line, arrow, rectangle, ellipse, text and numbered badges. Eraser, move tool and 200 undo steps per screen
+- **Laser**: a pen whose tail fades 0.25 s after you draw it. Gradients like rainbow, sunset, black & white and terminal green, adjustable transparency, neon glow, and falling stars, snow, sparkles, code symbols or 0s and 1s
+- **Presenting**: flashlight (only the area around the cursor stays lit), cursor halo (a yellow ring around the cursor, even with drawing off), whiteboard
+- **Ghost mode**: drawings stay on screen while clicks pass through to the app underneath. Hold `fn` to draw again
+- **Colors**: an 8-slot palette, per-slot transparency, 8 preset palettes
+- **Shortcuts**: you can rebind every action. Keys are stored by physical position, so they work under any input source
+- **Export**: copy or save only what you drew, as a transparent PNG
+- **Multiple displays**: each display gets its own canvas
+
+## Install
+
+You need macOS 14 (Sonoma) or later. The app has no Apple developer signature, so there is no prebuilt download. The install script builds it on your Mac instead, and macOS opens apps you built yourself without a Gatekeeper warning.
+
+Paste this into Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/logcat-io/screen-ink/main/install.sh | bash
+```
+
+The script:
+
+1. Checks your macOS version and the Xcode Command Line Tools. If the Command Line Tools are missing, it opens Apple's installer and stops. Run the same line again once that finishes. You don't need the Xcode app.
+2. Downloads the source to `~/.screen-ink`, or pulls the latest if it's already there.
+3. Builds the app, copies it to `~/Applications/ScreenInk.app` and launches it. It never uses sudo.
+
+To update, run the same line again. To uninstall, run `bash ~/.screen-ink/install.sh --uninstall`.
+
+If you already cloned the repo, run `./install.sh` from that folder.
+
+### Install with Claude Code
+
+Tell Claude Code:
+
+> Install https://github.com/logcat-io/screen-ink
+
+`CLAUDE.md` in the repo has the steps. Claude runs the script above and asks you to click through the Command Line Tools installer if it appears.
+
+### Build it yourself
+
+```sh
+git clone https://github.com/logcat-io/screen-ink.git
+cd screen-ink
+./build.sh            # stops at build/ScreenInk.app
+./build.sh install    # also copies it to ~/Applications
+```
+
+The build breaks if the Command Line Tools default to an SDK newer than the compiler. `build.sh` picks the SDK that matches your compiler to avoid this. To choose one yourself, pass it in: `SDKROOT=/path/to/MacOSX26.5.sdk ./build.sh`.
+
+## Getting started
+
+1. Launch the app. A brush stroke icon appears in the menu bar. It has no Dock icon.
+2. Press `⌃⌥D` or left-click the icon to start drawing. The tool panel appears on the left.
+3. Draw with the mouse. To stop, press `Esc` or `⌃⌥D`, or click ⊗ at the bottom of the panel.
+
+In drawing mode a transparent layer covers the whole screen, menu bar and Dock included, so you can't click the menu bar icon. Use the keys to leave.
+
+### Settings panel
+
+<img src="docs/images/settings.png" width="420" align="right" alt="Settings panel: screen toggle chips, laser styling, pen width and colors, preset palettes">
+
+Right-click the menu bar icon (or `⌃`/`⌥`-click it) to open the settings panel below it. While drawing, click the gear (⚙) in the tool panel or right-click an empty spot on it, and the settings panel opens beside the tool panel. Click outside or press `Esc` to close it.
+
+- Chips along the top: 고스트 모드 (ghost mode), 화이트보드 (whiteboard), 손전등 (flashlight), 커서 헤일로 (cursor halo). An active chip fills with the accent color
+- 펜 (pen): width, 8 colors, change the current color, open the color editor
+- 레이저 꾸미기 (laser styling) and 레이저가 사라지는 시간 (laser fade timing)
+- 팔레트 (palette): 8 preset palettes
+- Bottom row: clear all screens, save PNG, shortcuts, launch at login, quit
+
+| Icon | State |
+|---|---|
+| Brush stroke | Idle |
+| Brush stroke + dot | Ghost mode on. Your drawings stay on screen |
+| Brush stroke in a filled square | Drawing |
+
+<br clear="right">
+
+## Tools
+
+Click a tool in the panel or press its key. You can rebind every key. These are the defaults.
+
+| Key | Tool | Notes |
+|---|---|---|
+| `P` | Pen | Freehand. With a tablet pen, pressure changes the width |
+| `V` | Laser | Draws like a pen, then fades from the oldest part first |
+| `L` | Line | |
+| `A` | Arrow | |
+| `R` | Rectangle | |
+| `O` | Ellipse | |
+| `T` | Text | Type where you click. `↩` confirms, `Esc` cancels |
+| `E` | Eraser | Removes any drawing it touches, whole |
+| `H` | Move | Drag a drawing to a new spot |
+| `F` | Flashlight | Darkens everything except the area around the cursor |
+| `C` | Cursor halo | Puts a yellow ring around the cursor. It stays when you stop drawing |
+
+### Modifiers that work with any tool
+
+You can't rebind these.
+
+- Hold `⌥` when you lift the pen to add an arrowhead to the end of the stroke.
+- Drag with `⌃⌥` held to erase, whatever tool you have. The eraser end of a tablet pen does the same.
+- Drag with `Shift` held to snap lines to 45° steps and keep rectangles and ellipses square or round.
+- Tap `Shift` alone to toggle the flashlight.
+- Press `⌃1` through `⌃0` to stamp numbered badges 1–10 at the cursor.
+- Scroll to change the width (1–40). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius.
+
+### Editing
+
+| Key | Action |
+|---|---|
+| `-` `+` (also `=` and the keypad), or `[` `]` | Thinner / thicker. Applies to the stroke you're drawing right now and shows the new width next to the cursor. Steps by 1 up to 10 pt, by 2 up to 20 pt, then by 4. With the eraser it changes the eraser size; with the flashlight on, the flashlight radius |
+| `⌘Z` / `⇧⌘Z` | Undo / redo (200 steps per screen) |
+| `⌘⌫` | Clear this screen |
+| `⇧⌘⌫` | Clear every screen |
+| `⌘W` | Whiteboard. Draw on a white background |
+| `⌘C` | Copy the drawing to the clipboard |
+| `⌘S` | Save the drawing to the Desktop as `ScreenInk <date> <time>.png` |
+| `⌘I` | Change the current color in the color panel |
+| `⌘,` | Open the settings panel next to the tool panel |
+| `Esc` | Leave drawing mode |
+
+### Laser styling
+
+| Key | Action |
+|---|---|
+| `⇧V` | Next laser color (current color → rainbow → … → terminal → back to the start) |
+| `⌥V` | Next laser effect (none → stars → snow → sparkles → code → 0·1 → back to the start) |
+| `⌃V` | Toggle neon glow |
+
+The halo and laser styling keys show the new value next to the cursor for a moment.
+
+`⌘C` and `⌘S` export only your drawing as a transparent PNG and skip the screen behind it. With the whiteboard on, the white background goes in too. The app never captures the screen, so it doesn't need screen recording permission.
+
+## Ghost mode
+
+### When to use it
+
+Use it when you need to keep working in an app while you explain something. Say you're sharing your screen: you circle a button ("click this"), then actually click it and scroll, and the circle stays put. In plain drawing mode the transparent layer blocks the app underneath, and leaving drawing mode hides your drawings. Ghost mode sits between the two.
+
+1. Press `⌃⌥D` to start drawing and circle the button.
+2. Press `⌃⌥G` to turn on ghost mode.
+3. Press `Esc` to leave drawing mode. The circle stays and the app takes clicks as usual.
+4. To add more, hold `fn` and drag.
+5. When you're done, press `⌃⌥G` again. Your drawings hide. To delete them, press `⌘⌫` in drawing mode.
+
+Drawings stick to a fixed spot on the screen. If you scroll the app underneath, they don't move with it.
+
+### How it works
+
+`⌃⌥G` toggles it. In ghost mode your drawings stay on screen after you leave drawing mode, and clicks go through them to the app below.
+
+Turning on ghost mode by itself doesn't let you draw, because your clicks go to the app underneath. You have two ways to draw:
+
+- Hold `fn` (🌐) and drag. The canvas takes input only while you hold it. If you let go of `fn` mid-stroke, the stroke continues until you release the mouse button.
+- Press `⌃⌥D` to enter drawing mode, draw, then press `Esc`. Ghost mode is still on, so your drawings stay.
+
+When you turn on ghost mode, a short version of these instructions appears next to the cursor for 3 seconds.
+
+## Cursor halo
+
+The halo puts a yellow ring around the cursor so viewers can follow it in a presentation or recording. Once on, it stays visible with drawing off, and clicks pass straight to the app below. It starts off each time you launch the app.
+
+- Anywhere: `⌃⌥H`
+- While drawing: `C`
+- The 커서 헤일로 (cursor halo) chip at the top of the settings panel
+
+## Laser
+
+Use the laser to point at something during a talk and let it disappear. Pick it with `V` or the button right under the pen in the tool panel. Like any other tool, only one can be active. Switch back to the pen or a shape and what you draw stays.
+
+Each part of a laser stroke starts fading 0.25 s after you draw it and thins out over 0.3 s. The app times each point separately, so while you keep drawing, the oldest part of the tail fades first. If you move fast and the points spread out, the laser joins them with a smooth curve through every point instead of straight segments. It uses the current color and width, like the pen, and adding `⌥` when you lift gives it an arrowhead.
+
+Change both times with the sliders under 레이저가 사라지는 시간 (laser fade timing) in the settings panel. The delay before fading ranges from 0 to 3 s and the fade itself from 0.1 to 2 s, in 0.05 s steps, and changes apply as you drag. Click 기본값 (default) below them to go back to 0.25 s and 0.3 s.
+
+### Laser styling
+
+<img src="docs/images/laser-styles.png" alt="Six laser styles: rainbow with neon and stars, aurora with sparkles, ocean with snow, flame with neon, terminal with falling 0s and 1s, black and white with code symbols">
+
+Pick these under 레이저 꾸미기 (laser styling) in the settings panel. The preview at the top updates right away.
+
+- Color: 지금 색 (current color) draws with the color you picked from the palette. 무지개 (rainbow), 노을 (sunset), 바다 (ocean), 오로라 (aurora), 사탕 (candy), 불꽃 (flame) and 터미널 (terminal) flow along the stroke and cycle back to the first color every 420 pt.
+- 흑백 (black & white) alternates between black and white along the stroke. Its edge takes the opposite brightness at each point (dark where the line is white, light where it's black), so the line stays visible on light and dark screens.
+- Transparency: 0–80%. The screen shows through.
+- Neon glow: adds a soft glow around the stroke and a white core. It looks lit up on dark screens.
+- Effects drop decorations from the stroke while you draw:
+  - Stars: stars in the stroke's color pop up and fall.
+  - Snow: white flakes sway from side to side as they drift down.
+  - Sparkles: small four-pointed stars twinkle and vanish.
+  - Code: developer symbols like `{}` `</>` `=>` `&&` `λ` `0x` scatter and fall.
+  - 0·1: columns of 0s and 1s pour down with fading trails, flipping between 0 and 1 as they fall. They pair well with the terminal color.
+
+  Code and 0·1 glyphs get a thin edge in the opposite brightness, so you can read them on a white screen too.
+
+Each stroke keeps the style it started with. If you change the settings, strokes already on screen fade out unchanged.
+
+Laser strokes don't go into undo history. The eraser and the move tool can't grab them, and `⌘C`/`⌘S` leave them out. `⌘⌫` clears whatever is still fading. Numbered badges (`⌃1`–`⌃0`) you stamp with the laser selected stay on screen.
+
+## Colors
+
+### Palette
+
+You get 8 color slots, mapped to keys `1`–`8` in order. You can change any slot.
+
+- **Right-click** a color in the tool panel to open that slot in the color panel.
+- The palette button (🎨) in the tool panel or `⌘I` opens the current slot.
+- Settings panel → 펜 (pen) → 색 설정… (color settings…) shows all 8 slots at once.
+
+The color panel is the standard macOS one, so its eyedropper can pick any color on screen. Lower the opacity to paint over text like a highlighter. The app saves transparency along with the color.
+
+### Preset palettes
+
+Click a preset under 팔레트 (palette) in the settings panel to replace all 8 slots at once. The current palette gets an outline. The color settings window lists them too.
+
+| Name | Feel |
+|---|---|
+| 기본 (Default) | Bright primaries |
+| 선셋 (Sunset) | Warm evening tones |
+| 파스텔 (Pastel) | Light, soft tones that stand out on dark screens |
+| 네온 (Neon) | Loud colors for talks and recordings |
+| 카푸치노 (Cappuccino) | Catppuccin Mocha style |
+| 노르딕 (Nordic) | Calm Nord-style colors |
+| 형광펜 (Highlighter) | Six translucent colors plus red and black |
+| 모노 (Mono) | Grayscale with red and blue accents |
+
+## Changing shortcuts
+
+Click 단축키… (shortcuts…) at the bottom of the settings panel.
+
+1. Click the button next to the action you want to change. It switches to "키를 누르세요…" (press a key…).
+2. Press the new combination. It takes effect right away.
+
+- `Esc` cancels recording. `⌫` turns that shortcut off.
+- If another action already used that combination, the app clears it from that action and names the action at the bottom of the window.
+- ↺ resets one action to its default. "모두 기본값으로" (reset all) resets everything.
+- Global shortcuts like `⌃⌥D` and `⌃⌥G` must include `⌘`, `⌃` or `⌥`. A plain letter would stop you from typing that letter in other apps, so the window blocks it.
+- The app stores keys by their position on the keyboard, not the character. They work the same under any input source.
+- If an update adds an action whose default key you already gave to another action, the new action starts with no shortcut. Assign one in the shortcuts window.
+
+The shortcuts window shows your current setup at a glance.
+
+## Multiple displays
+
+Each display has its own canvas. When you start drawing, the display under the cursor takes keyboard input; click another display to switch. Undo and `⌘⌫` apply only to the current display. Drag the tool panel by an empty spot or the handle at the top, and it remembers where you left it.
+
+## Development
+
+```
+install.sh                          install, update, uninstall
+build.sh                            build (with install, copy to ~/Applications)
+Sources/
+  main.swift, AppController.swift   app startup, mode switching, menu bar icon
+  SettingsPanel.swift               settings panel (SwiftUI)
+  LaserStyle.swift                  laser gradients, effect particles
+  CanvasView.swift                  drawing, input, undo, export
+  Item.swift                        shape of one drawing, rendering, hit testing
+  Windows.swift                     full-screen overlay windows, tool panel
+  Settings.swift                    saved settings like tool, color and width
+  Shortcuts.swift, ShortcutsWindow.swift   shortcut definitions and storage, settings window
+  Palettes.swift, ColorsWindow.swift       preset palettes, color editing
+  HotKey.swift                      Carbon global hotkeys
+  LogoMark.swift                    logo mark (shared by the app icon and menu bar icon)
+tools/
+  sdk.sh                            picks the SDK that matches the compiler
+  make-icon.sh, icon/main.swift     generate Resources/AppIcon.icns and logo.png
+```
+
+If you change the logo, run `./tools/make-icon.sh` to regenerate the icons, then build.
+
+Some launch arguments help with testing:
+
+```sh
+open -n build/ScreenInk.app --args --demo --start   # load sample drawings and start drawing
+open -n build/ScreenInk.app --args --shortcuts      # shortcuts window
+open -n build/ScreenInk.app --args --colors         # color settings window
+open -n build/ScreenInk.app --args --settings       # settings panel
+```
+
+## Not included
+
+ScreenBrush has these and ScreenInk doesn't: lower-third captions, an iPhone remote, a snapshot library with PSD and PDF export, keyboard and click sounds, a magnifier, scissors/group/copy tools, a text timer, and Touch Bar support.
+
+## License
+
+[MIT](LICENSE)

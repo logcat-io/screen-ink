@@ -15,4 +15,5 @@ macOS 메뉴 막대 화면 주석 앱. Swift/AppKit(+SwiftUI 설정 패널)을 X
 
 - 빌드: `./build.sh`, 설치까지: `./build.sh install`. `tools/sdk.sh`가 컴파일러에 맞는 SDK를 고른다.
 - 앱 서명은 ad-hoc. 배포용 서명·공증은 없다.
-- 기능과 단축키 설명은 README.md가 기준이다. 동작을 바꾸면 README도 같이 고친다.
+- 기능과 단축키 설명은 README.md(한국어)가 기준이고 README.en.md가 영어판이다. 동작을 바꾸면 둘 다 고친다.
+- 앱 화면 글자는 한국어다. 영어판 README는 UI 라벨을 처음 나올 때 "한국어 (English)"로 적는다.

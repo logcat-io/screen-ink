@@ -6,6 +6,8 @@
 
 <p align="center">macOS 화면 위에 바로 그리는 메뉴 막대 앱</p>
 
+<p align="center"><b>한국어</b> · <a href="README.en.md">English</a></p>
+
 <p align="center"><img src="docs/images/hero.png" alt="앱 화면 위에 사각형·화살표·글자·번호 배지·형광펜을 그리고, 무지개 레이저로 별을 뿌리는 모습. 왼쪽에 도구 패널"></p>
 
 발표나 화면 녹화 중에 지금 보이는 화면 위에 펜, 화살표, 도형, 글자를 얹는다. [ScreenBrush](https://apps.apple.com/app/screenbrush/id1233965871)를 쓰다가 내 손에 맞게 고쳐 쓰려고 같은 동작을 새로 짰다. 원본의 코드와 에셋은 읽거나 복사하지 않았다. App Store의 기능 설명과 앱 번들의 메타데이터(Info.plist, 파일 목록)만 참고했다.
