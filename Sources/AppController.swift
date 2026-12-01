@@ -56,21 +56,22 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc private func registerHotKeys() {
         let center = HotKeyCenter.shared
         center.unregisterAll()
+        var errors: [String] = []
+        defer {
+            center.registrationErrors = errors
+            statusItem.button?.toolTip = errors.isEmpty ? "ScreenInk · 왼쪽 클릭: 그리기 · 오른쪽 클릭: 설정"
+                : "전역 단축키 등록 실패 · 설정 → 단축키에서 다른 조합을 골라 줘\n" + errors.joined(separator: "\n")
+        }
         guard !Shortcuts.shared.isRecording else { return }
-        if let combo = Shortcuts.shared.combo(for: .toggleDrawing) {
-            center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers) { [weak self] in
-                self?.toggleDrawing()
-            }
-        }
-        if let combo = Shortcuts.shared.combo(for: .toggleGhost) {
-            center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers) { [weak self] in
-                self?.toggleGhost()
-            }
-        }
-        if let combo = Shortcuts.shared.combo(for: .haloAnywhere) {
-            center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers) { [weak self] in
-                self?.toggleHalo()
-            }
+        let actions: [(ShortcutAction, () -> Void)] = [
+            (.toggleDrawing, { [weak self] in self?.toggleDrawing() }),
+            (.toggleGhost, { [weak self] in self?.toggleGhost() }),
+            (.haloAnywhere, { [weak self] in self?.toggleHalo() }),
+        ]
+        for (action, handler) in actions {
+            guard let combo = Shortcuts.shared.combo(for: action) else { continue }
+            let status = center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers, handler: handler)
+            if status != noErr { errors.append("\(action.title) (\(combo.display)): 등록 실패 [\(status)]") }
         }
     }
 
@@ -168,6 +169,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
                 window.orderOut(nil)
             }
         }
+        updateEditorWindowLevels()
         if drawing { panel.show(near: screenUnderMouse()) } else { panel.orderOut(nil) }
         updateStatusIcon()
         NotificationCenter.default.post(name: AppController.stateDidChange, object: nil)
@@ -337,16 +339,25 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc func quit() { NSApp.terminate(nil) }
 
     @objc func saveAllScreens() {
+        overlays.forEach { $0.canvas.commitText() }
         let saved = overlays.filter { !$0.canvas.items.isEmpty }.compactMap { $0.canvas.saveSnapshot() }
         if saved.isEmpty { NSSound.beep() }
     }
 
     @objc func toggleLoginItem() {
+        if SMAppService.mainApp.status == .requiresApproval {
+            SMAppService.openSystemSettingsLoginItems()
+            return
+        }
         do {
             if SMAppService.mainApp.status == .enabled {
                 try SMAppService.mainApp.unregister()
             } else {
                 try SMAppService.mainApp.register()
+                if SMAppService.mainApp.status == .requiresApproval {
+                    showAlert("로그인 시 실행 승인 필요", "시스템 설정 → 일반 → 로그인 항목에서 ScreenInk를 허용해 줘.")
+                    SMAppService.openSystemSettingsLoginItems()
+                }
             }
         } catch {
             showAlert("로그인 항목을 바꾸지 못했어", error.localizedDescription)
@@ -370,11 +381,18 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     private func present(_ controller: NSWindowController?) {
         settingsPanel?.hide()
         guard let window = controller?.window else { return }
-        window.level = drawing ? NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 2) : .normal
-        window.collectionBehavior = drawing ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        updateEditorWindowLevels()
         NSApp.activate(ignoringOtherApps: true)
         controller?.showWindow(nil)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    private func updateEditorWindowLevels() {
+        let overlayVisible = drawing || settings.ghost || settings.halo
+        for window in [shortcutsWindow?.window, colorsWindow?.window].compactMap({ $0 }) {
+            window.level = overlayVisible ? NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 2) : .normal
+            window.collectionBehavior = overlayVisible ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        }
     }
 
     private func showAlert(_ title: String, _ message: String) {
@@ -382,6 +400,9 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
+        if drawing || settings.ghost || settings.halo || settingsPanel?.isVisible == true {
+            alert.window.level = NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 4)
+        }
         alert.runModal()
     }
 }

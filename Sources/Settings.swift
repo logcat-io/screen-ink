@@ -25,7 +25,7 @@ final class Settings {
 
     static let slotCount = 8
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     var tool: Tool { didSet { defaults.set(tool.rawValue, forKey: "tool"); notify() } }
     var colorIndex: Int { didSet { defaults.set(colorIndex, forKey: "colorIndex"); notify() } }
@@ -65,27 +65,30 @@ final class Settings {
         palette = preset.colors
     }
 
-    private init() {
-        let d = UserDefaults.standard
+    init(defaults d: UserDefaults = .standard) {
+        defaults = d
         tool = Tool(rawValue: d.string(forKey: "tool") ?? "") ?? .pen
         let index = d.object(forKey: "colorIndex") as? Int ?? 0
         colorIndex = (0..<Settings.slotCount).contains(index) ? index : 0
         let saved = (d.stringArray(forKey: "palette") ?? []).compactMap(NSColor.init(hex:))
         palette = saved.count == Settings.slotCount ? saved : PalettePreset.standard.colors
-        width = CGFloat(d.object(forKey: "width") as? Double ?? 4)
-        eraserRadius = CGFloat(d.object(forKey: "eraserRadius") as? Double ?? 16)
-        flashlightRadius = CGFloat(d.object(forKey: "flashlightRadius") as? Double ?? 120)
+        width = CGFloat(Self.number(d, "width", fallback: 4, range: 1...40))
+        eraserRadius = CGFloat(Self.number(d, "eraserRadius", fallback: 16, range: 4...150))
+        flashlightRadius = CGFloat(Self.number(d, "flashlightRadius", fallback: 120, range: 30...800))
         d.removeObject(forKey: "halo")  // 0.9.0까지 저장하던 값. 남아 있으면 지운다.
         ghost = d.bool(forKey: "ghost")
-        let delay = d.object(forKey: "fadeDelay") as? Double ?? Settings.defaultFadeDelay
-        fadeDelay = min(max(delay, Settings.fadeDelayRange.lowerBound), Settings.fadeDelayRange.upperBound)
-        let duration = d.object(forKey: "fadeDuration") as? Double ?? Settings.defaultFadeDuration
-        fadeDuration = min(max(duration, Settings.fadeDurationRange.lowerBound), Settings.fadeDurationRange.upperBound)
+        fadeDelay = Self.number(d, "fadeDelay", fallback: Self.defaultFadeDelay, range: Self.fadeDelayRange)
+        fadeDuration = Self.number(d, "fadeDuration", fallback: Self.defaultFadeDuration, range: Self.fadeDurationRange)
         laserGradient = LaserGradient.find(d.string(forKey: "laserGradient") ?? "").id
-        let opacity = d.object(forKey: "laserOpacity") as? Double ?? 1
-        laserOpacity = min(max(opacity, Settings.laserOpacityRange.lowerBound), Settings.laserOpacityRange.upperBound)
+        laserOpacity = Self.number(d, "laserOpacity", fallback: 1, range: Self.laserOpacityRange)
         laserGlow = d.bool(forKey: "laserGlow")
         laserEffect = LaserEffect(rawValue: d.string(forKey: "laserEffect") ?? "") ?? .none
+    }
+
+    private static func number(_ defaults: UserDefaults, _ key: String, fallback: Double,
+                               range: ClosedRange<Double>) -> Double {
+        guard let value = defaults.object(forKey: key) as? Double, value.isFinite else { return fallback }
+        return min(max(value, range.lowerBound), range.upperBound)
     }
 
     private func notify() {
