@@ -355,128 +355,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     /// 화면에 남은(아직 다 안 사라진) 점만 그리므로 구간 수는 많아야 백 개 남짓이다.
     private func drawFadingStroke(_ item: Item, times: [TimeInterval], look: LaserLook, now: TimeInterval) {
         guard case let .stroke(points, pressures, arrow) = item.shape, points.count == times.count,
-              !points.isEmpty, let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let gradient = look.gradient
-        let uniformPressure = pressures.allSatisfy { $0 == 1 }
-        let alphas = times.map { fadeAlpha(finishedAt: $0, now: now) }
-        guard let firstVisible = alphas.firstIndex(where: { $0 > 0 }) else { return }
-
-        var distance = [CGFloat](repeating: 0, count: points.count)
-        for i in points.indices.dropFirst() {
-            distance[i] = distance[i - 1] + hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)
-        }
-        func color(at d: CGFloat) -> NSColor {
-            gradient.isSolid ? item.color : gradient.color(at: d / LaserGradient.period, fallback: item.color)
-        }
-        func width(_ alpha: CGFloat, _ pressure: CGFloat) -> CGFloat {
-            let base = uniformPressure ? item.width : item.width * (0.2 + 0.8 * pressure)
-            return max(0.5, base * (0.35 + 0.65 * alpha))
-        }
-
-        // 곡선을 1.5pt 간격으로 촘촘히 짚어서 색·진하기·굵기를 짚은 점마다 보간한다.
-        // 마우스 점 사이가 벌어져도 색이 계단처럼 바뀌지 않는다.
-        // 한 가지 색이면 진하기·굵기만 천천히 바뀌니 조금 성기게 짚어도 된다.
-        let sampleSpacing: CGFloat = gradient.isSolid ? 3 : 1.5
-        struct Sample { let point: CGPoint; let alpha: CGFloat; let pressure: CGFloat; let distance: CGFloat }
-        var samples: [Sample] = []
-        let startIndex = max(0, firstVisible - 1)
-        samples.append(Sample(point: points[startIndex], alpha: alphas[startIndex], pressure: pressures[startIndex],
-                              distance: distance[startIndex]))
-        if points.count > 1 {
-            for i in (startIndex + 1)..<points.count {
-                let a = points[i - 1], b = points[i]
-                let (c1, c2) = Item.curveControls(points, to: i)
-                let steps = max(1, Int((distance[i] - distance[i - 1]) / sampleSpacing))
-                for k in 1...steps {
-                    let u = CGFloat(k) / CGFloat(steps), v = 1 - u
-                    let point = CGPoint(
-                        x: v * v * v * a.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * b.x,
-                        y: v * v * v * a.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * b.y)
-                    samples.append(Sample(point: point, alpha: alphas[i - 1] + (alphas[i] - alphas[i - 1]) * u,
-                                          pressure: pressures[i - 1] + (pressures[i] - pressures[i - 1]) * u,
-                                          distance: distance[i - 1] + (distance[i] - distance[i - 1]) * u))
-                }
-            }
-        }
-
-        // 조각 n은 samples[n-1] → samples[n]. 바로 앞 조각까지 겹쳐 그어 평평한 끝이 칠해진 곳 안에 떨어지게 한다.
-        struct Piece { let path: CGPath?; let dot: CGPoint; let width: CGFloat; let color: NSColor; let alpha: CGFloat }
-        var pieces: [Piece] = []
-        func dot(_ sample: Sample, like piece: Piece) -> Piece {
-            Piece(path: nil, dot: sample.point, width: piece.width, color: piece.color, alpha: piece.alpha)
-        }
-        if samples.count == 1 {
-            let only = samples[0]
-            if only.alpha > 0 {
-                pieces.append(Piece(path: nil, dot: only.point, width: width(only.alpha, only.pressure),
-                                    color: color(at: 0), alpha: only.alpha))
-            }
-        } else {
-            var previousDrawn = false
-            for n in 1..<samples.count {
-                let a = samples[n - 1], b = samples[n]
-                let alpha = (a.alpha + b.alpha) / 2
-                guard alpha > 0 else { previousDrawn = false; continue }
-                let path = CGMutablePath()
-                path.move(to: previousDrawn && n >= 2 ? samples[n - 2].point : a.point)
-                if previousDrawn, n >= 2 { path.addLine(to: a.point) }
-                path.addLine(to: b.point)
-                pieces.append(Piece(path: path, dot: b.point, width: width(alpha, (a.pressure + b.pressure) / 2),
-                                    color: color(at: (a.distance + b.distance) / 2), alpha: alpha))
-                previousDrawn = true
-            }
-            // 획의 처음(아직 안 사라졌으면)과 끝만 둥글게. 처음 점은 조각보다 먼저, 끝 점은 나중에 찍는다.
-            if let first = pieces.first, firstVisible == 0 { pieces.insert(dot(samples[0], like: first), at: 0) }
-            if let last = pieces.last, let end = samples.last { pieces.append(dot(end, like: last)) }
-        }
-        guard !pieces.isEmpty else { return }
-
-        let reach = item.width * (look.glow ? 3 : 1.5) + 4
-        let visible = points[max(0, firstVisible - 1)...]
-        let xs = visible.map(\.x), ys = visible.map(\.y)
-        let bounds = CGRect(x: xs.min()! - reach, y: ys.min()! - reach,
-                            width: xs.max()! - xs.min()! + reach * 2, height: ys.max()! - ys.min()! + reach * 2)
-
-        func pass(widthScale: CGFloat, extra: CGFloat = 0, paint: (Piece) -> NSColor) {
-            ctx.saveGState()
-            ctx.beginTransparencyLayer(in: bounds, auxiliaryInfo: nil)
-            ctx.setBlendMode(.copy)
-            ctx.setLineCap(.butt)
-            ctx.setLineJoin(.round)
-            for piece in pieces {
-                let c = paint(piece).cgColor
-                let w = piece.width * widthScale + extra
-                if let path = piece.path {
-                    ctx.addPath(path)
-                    ctx.setLineWidth(w)
-                    ctx.setStrokeColor(c)
-                    ctx.strokePath()
-                } else {
-                    ctx.setFillColor(c)
-                    ctx.fillEllipse(in: CGRect(x: piece.dot.x - w / 2, y: piece.dot.y - w / 2, width: w, height: w))
-                }
-            }
-            ctx.endTransparencyLayer()
-            ctx.restoreGState()
-        }
-        func tinted(_ color: NSColor, _ alpha: CGFloat) -> NSColor {
-            color.withAlphaComponent(color.alphaComponent * alpha * look.opacity)
-        }
-
-        // 네온: 넓고 옅은 번짐 → 본 획 → 가운데 흰 심지.
-        if look.glow { pass(widthScale: 2.8) { tinted($0.color, $0.alpha * 0.28) } }
-        // 흑백: 본 획 아래에 그 자리 색과 반대 밝기의 테두리를 깐다.
-        if gradient.invertedEdge { pass(widthScale: 1, extra: 3) { tinted(LaserGradient.inverted($0.color), $0.alpha) } }
-        pass(widthScale: 1) { tinted($0.color, $0.alpha) }
-        if look.glow { pass(widthScale: 0.3) { tinted(.white, $0.alpha * 0.7) } }
-
-        if arrow, let headAlpha = alphas.last, headAlpha > 0 {
-            let c = tinted(color(at: distance[points.count - 1]), headAlpha)
-            c.setFill()
-            c.setStroke()
-            Item.drawArrowHead(from: Item.point(in: points, before: max(12, item.width * 3)),
-                               to: points[points.count - 1], width: item.width)
-        }
+              let ctx = NSGraphicsContext.current?.cgContext else { return }
+        LaserStroke.draw(points: points, pressures: pressures, alphas: times.map { fadeAlpha(finishedAt: $0, now: now) },
+                         arrow: arrow, width: item.width, color: item.color, look: look, in: ctx)
     }
 
     /// 지금 레이저 설정으로 획 위 거리 d 지점의 색.
@@ -688,7 +569,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     override func flagsChanged(with event: NSEvent) {
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
         if mods == .shift {
-            shiftTap = true
+            // 드래그 중 Shift는 비율 고정이다. 떼더라도 손전등을 켜지 않는다.
+            shiftTap = NSEvent.pressedMouseButtons == 0 && current == nil && !erasing && handIndex == nil
         } else if mods.isEmpty, shiftTap {
             shiftTap = false
             settings.flashlight.toggle()
@@ -823,6 +705,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     /// 메뉴의 copy: 셀렉터를 받지 않는다. 그래야 ⌘C를 다른 동작에 재지정해도 Edit 메뉴가 가로채지 않는다.
     func copyDrawings() {
+        commitText()
         guard !items.isEmpty, let result = render() else { return NSSound.beep() }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([result.image])
@@ -831,6 +714,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     @discardableResult
     func saveSnapshot() -> URL? {
+        commitText()
         guard !items.isEmpty, let result = render() else {
             NSSound.beep()
             return nil

@@ -7,10 +7,36 @@ struct LaserGradient {
     let hexes: [String]
     /// 켜면 본 획 둘레에 그 자리 색의 반대 밝기로 테두리를 두른다.
     /// 흑백처럼 흰색·검은색이 섞인 획이 흰 화면에서도, 검은 화면에서도 끊기지 않고 보이게 한다.
-    var invertedEdge = false
+    let invertedEdge: Bool
+    /// 한 바퀴를 OKLab에서 고르게 나눈 색표. 획을 그릴 때마다 색 공간을 바꾸지 않고 여기서 집는다.
+    private let ramp: [NSColor]
+    private static let rampSize = 192
+
+    init(id: String, name: String, hexes: [String], invertedEdge: Bool = false) {
+        self.id = id
+        self.name = name
+        self.hexes = hexes
+        self.invertedEdge = invertedEdge
+        let stops = hexes.compactMap(NSColor.init(hex:))
+        if stops.count > 1 {
+            let n = LaserGradient.rampSize
+            ramp = (0..<n).map { k in
+                let position = CGFloat(k) / CGFloat(n) * CGFloat(stops.count)
+                let i = Int(position) % stops.count
+                return OKLab.mix(stops[i], stops[(i + 1) % stops.count], position - CGFloat(Int(position)))
+            }
+        } else {
+            ramp = stops
+        }
+    }
 
     var colors: [NSColor] { hexes.compactMap(NSColor.init(hex:)) }
     var edgeColors: [NSColor] { colors.map(LaserGradient.inverted) }
+    /// 미리보기용: 한 바퀴를 n칸으로 나눈 색(첫 색으로 돌아오기 전까지).
+    func previewColors(_ n: Int = 12) -> [NSColor] {
+        guard ramp.count > 1 else { return ramp }
+        return (0..<n).map { ramp[$0 * ramp.count / n] }
+    }
 
     static func inverted(_ color: NSColor) -> NSColor {
         let c = color.usingColorSpace(.sRGB) ?? .black
@@ -22,16 +48,19 @@ struct LaserGradient {
     static let period: CGFloat = 420
 
     static let solid = LaserGradient(id: "solid", name: "지금 색", hexes: [])
+    /// 색마다 밝기·채도를 맞춰 골랐다. id는 저장값이라 이름이 바뀌어도 그대로 둔다.
     static let all: [LaserGradient] = [
         solid,
-        LaserGradient(id: "rainbow", name: "무지개", hexes: ["FF3B30", "FF9500", "FFD60A", "34C759", "0A84FF", "AF52DE"]),
-        LaserGradient(id: "sunset", name: "노을", hexes: ["FF5E62", "FF9966", "FFC371", "FF7EB3"]),
-        LaserGradient(id: "ocean", name: "바다", hexes: ["00C6FF", "0072FF", "6A5AF9", "00E0C6"]),
-        LaserGradient(id: "aurora", name: "오로라", hexes: ["00F5A0", "00D9F5", "7B61FF", "E056FD"]),
-        LaserGradient(id: "candy", name: "사탕", hexes: ["FF9A9E", "FECFEF", "A18CD1", "84FAB0"]),
-        LaserGradient(id: "flame", name: "불꽃", hexes: ["FF1E00", "FF7A00", "FFD000", "FF4D00"]),
-        LaserGradient(id: "mono", name: "흑백", hexes: ["111111", "FFFFFF"], invertedEdge: true),
-        LaserGradient(id: "terminal", name: "터미널", hexes: ["00FF66", "00C853", "7CFFA4"]),
+        LaserGradient(id: "rainbow", name: "프리즘", hexes: ["FF6B6B", "FFA94D", "FFD43B", "69DB7C", "4DABF7", "9775FA", "F783AC"]),
+        LaserGradient(id: "aurora", name: "오로라", hexes: ["3DF5C8", "38BDF8", "818CF8", "C084FC"]),
+        LaserGradient(id: "ocean", name: "심해", hexes: ["7DF9FF", "3B9EFF", "4F46E5", "2DD4BF"]),
+        LaserGradient(id: "sunset", name: "노을", hexes: ["FF9A6B", "FF5E8A", "C86BFA", "FFB86B"]),
+        LaserGradient(id: "flame", name: "불씨", hexes: ["FF5A36", "FF8F3D", "FFC857", "FF6F3D"]),
+        LaserGradient(id: "champagne", name: "샴페인", hexes: ["FFF3D1", "F2C46D", "C99235", "FFE2A0"]),
+        LaserGradient(id: "candy", name: "로즈 골드", hexes: ["FFC9BA", "EE9A86", "C9677A", "F6B4A4"]),
+        LaserGradient(id: "cyber", name: "사이버", hexes: ["FF3CAC", "8B5CF6", "2B86FF", "2EF2FF"]),
+        LaserGradient(id: "mono", name: "흑백", hexes: ["F5F5F7", "1D1D1F"], invertedEdge: true),
+        LaserGradient(id: "terminal", name: "터미널", hexes: ["5CFF7A", "00C46A", "B4FFD0"]),
     ]
 
     static func find(_ id: String) -> LaserGradient {
@@ -41,18 +70,51 @@ struct LaserGradient {
 
     /// t는 0...1 한 바퀴 위치. 마지막 색에서 첫 색으로 다시 이어져 끊김 없이 돈다.
     func color(at t: CGFloat, fallback: NSColor) -> NSColor {
-        let list = colors.compactMap { $0.usingColorSpace(.sRGB) }
-        guard list.count > 1 else { return list.first ?? fallback }
+        guard ramp.count > 1 else { return ramp.first ?? fallback }
         var u = t.truncatingRemainder(dividingBy: 1)
         if u < 0 { u += 1 }
-        let position = u * CGFloat(list.count)
-        let i = Int(position) % list.count
-        let f = position - CGFloat(Int(position))
-        let a = list[i], b = list[(i + 1) % list.count]
-        return NSColor(srgbRed: a.redComponent + (b.redComponent - a.redComponent) * f,
-                       green: a.greenComponent + (b.greenComponent - a.greenComponent) * f,
-                       blue: a.blueComponent + (b.blueComponent - a.blueComponent) * f,
-                       alpha: 1)
+        return ramp[min(Int(u * CGFloat(ramp.count)), ramp.count - 1)]
+    }
+}
+
+/// 사람 눈에 고른 색 공간(OKLab). sRGB에서 바로 섞으면 빨강→초록 사이가 탁한 갈색이 되는데, 여기서 섞으면 맑게 이어진다.
+enum OKLab {
+    static func mix(_ a: NSColor, _ b: NSColor, _ t: CGFloat) -> NSColor {
+        let x = lab(a), y = lab(b)
+        let alpha = (a.usingColorSpace(.sRGB)?.alphaComponent ?? 1) * (1 - t) + (b.usingColorSpace(.sRGB)?.alphaComponent ?? 1) * t
+        return color(L: x.0 + (y.0 - x.0) * t, a: x.1 + (y.1 - x.1) * t, b: x.2 + (y.2 - x.2) * t, alpha: alpha)
+    }
+
+    static func lab(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
+        let c = color.usingColorSpace(.sRGB) ?? .black
+        func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let r = linear(c.redComponent), g = linear(c.greenComponent), b = linear(c.blueComponent)
+        let l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        let m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        let s = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+                1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+    }
+
+    static func color(L: CGFloat, a: CGFloat, b: CGFloat, alpha: CGFloat = 1) -> NSColor {
+        let l = pow(L + 0.3963377774 * a + 0.2158037573 * b, 3)
+        let m = pow(L - 0.1055613458 * a - 0.0638541728 * b, 3)
+        let s = pow(L - 0.0894841775 * a - 1.2914855480 * b, 3)
+        func gamma(_ v: CGFloat) -> CGFloat {
+            let v = min(max(v, 0), 1)
+            return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055
+        }
+        return NSColor(srgbRed: gamma(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+                       green: gamma(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+                       blue: gamma(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
+                       alpha: alpha)
+    }
+
+    /// 같은 색상을 유지한 채 밝게(amount 0...1). 입자의 빛나는 가운데에 쓴다.
+    static func lighten(_ color: NSColor, _ amount: CGFloat) -> NSColor {
+        let (L, a, b) = lab(color)
+        return OKLab.color(L: L + (1 - L) * amount, a: a * (1 - amount * 0.6), b: b * (1 - amount * 0.6))
     }
 }
 
@@ -117,37 +179,49 @@ struct Particle {
 
     /// 획 위 한 점에서 효과에 맞게 하나 만든다.
     static func make(_ effect: LaserEffect, at p: CGPoint, color: NSColor, width: CGFloat, now: TimeInterval) -> Particle {
-        func r(in range: ClosedRange<CGFloat>) -> CGFloat { CGFloat.random(in: range) }
+        var rng = SystemRandomNumberGenerator()
+        return make(effect, at: p, color: color, width: width, now: now, using: &rng)
+    }
+
+    /// 미리보기는 씨앗을 고정한 난수로 만들어 설정을 바꿔도 입자 자리가 흔들리지 않게 한다.
+    static func make<G: RandomNumberGenerator>(_ effect: LaserEffect, at p: CGPoint, color: NSColor, width: CGFloat,
+                                               now: TimeInterval, using rng: inout G) -> Particle {
+        func r(in range: ClosedRange<CGFloat>) -> CGFloat { CGFloat.random(in: range, using: &rng) }
         switch effect {
         case .stars:
-            return Particle(position: CGPoint(x: p.x + r(in: -4...4), y: p.y + r(in: -4...4)),
-                            velocity: CGVector(dx: r(in: -60...60), dy: r(in: 10...90)),
-                            born: now, life: Double(r(in: 0.9...1.5)), size: r(in: 5...10) + width * 0.3,
-                            color: color, angle: r(in: 0...(2 * .pi)), spin: r(in: -5...5), phase: 0, effect: effect)
+            // 가늘고 긴 빛살의 네 갈래 별. 천천히 떨어지며 반짝인다.
+            return Particle(position: CGPoint(x: p.x + r(in: -5...5), y: p.y + r(in: -5...5)),
+                            velocity: CGVector(dx: r(in: -40...40), dy: r(in: 0...60)),
+                            born: now, life: Double(r(in: 1.0...1.7)), size: r(in: 6...13) + width * 0.25,
+                            color: color, angle: r(in: -0.25...0.25), spin: r(in: -0.8...0.8), phase: r(in: 0...(2 * .pi)),
+                            effect: effect)
         case .snow:
-            return Particle(position: CGPoint(x: p.x + r(in: -8...8), y: p.y + r(in: -6...6)),
-                            velocity: CGVector(dx: r(in: -12...12), dy: r(in: -45 ... -20)),
-                            born: now, life: Double(r(in: 1.8...2.8)), size: r(in: 3...7),
-                            color: NSColor(srgbRed: 0.93, green: 0.97, blue: 1, alpha: 1),
-                            angle: r(in: 0...(2 * .pi)), spin: r(in: -1.5...1.5), phase: r(in: 0...(2 * .pi)), effect: effect)
+            // 크고 흐린 송이는 앞, 작고 또렷한 송이는 뒤에 있는 것처럼.
+            let depth = r(in: 0...1)
+            return Particle(position: CGPoint(x: p.x + r(in: -10...10), y: p.y + r(in: -6...6)),
+                            velocity: CGVector(dx: r(in: -10...10), dy: -(18 + 22 * depth)),
+                            born: now, life: Double(r(in: 2.0...3.0)), size: 3 + 6 * depth,
+                            color: NSColor(srgbRed: 0.96, green: 0.98, blue: 1, alpha: 1),
+                            angle: 0, spin: 0, phase: r(in: 0...(2 * .pi)), effect: effect)
         case .sparkles:
-            let a = r(in: 0...(2 * .pi)), speed = r(in: 10...40)
-            return Particle(position: CGPoint(x: p.x + r(in: -6...6), y: p.y + r(in: -6...6)),
+            // 금가루처럼 작은 점이 퍼졌다가 반짝이며 꺼진다.
+            let a = r(in: 0...(2 * .pi)), speed = r(in: 15...55)
+            return Particle(position: CGPoint(x: p.x + r(in: -5...5), y: p.y + r(in: -5...5)),
                             velocity: CGVector(dx: cos(a) * speed, dy: sin(a) * speed),
-                            born: now, life: Double(r(in: 0.45...0.85)), size: r(in: 4...9) + width * 0.2,
-                            color: color, angle: r(in: 0...(.pi / 4)), spin: 0, phase: r(in: 0...(2 * .pi)), effect: effect)
+                            born: now, life: Double(r(in: 0.55...1.05)), size: r(in: 3...5.5) + width * 0.12,
+                            color: color, angle: 0, spin: 0, phase: r(in: 0...(2 * .pi)), effect: effect)
         case .code:
             return Particle(position: CGPoint(x: p.x + r(in: -8...8), y: p.y + r(in: -4...4)),
                             velocity: CGVector(dx: r(in: -14...14), dy: r(in: -30 ... -5)),
-                            born: now, life: Double(r(in: 1.3...1.9)), size: [11, 13, 15].randomElement()!,
+                            born: now, life: Double(r(in: 1.3...1.9)), size: [11, 12, 14].randomElement(using: &rng)!,
                             color: color, angle: 0, spin: 0, phase: 0, effect: effect,
-                            seed: Int.random(in: 0..<LaserEffect.codeGlyphs.count))
+                            seed: Int.random(in: 0..<LaserEffect.codeGlyphs.count, using: &rng))
         case .binary:
             return Particle(position: CGPoint(x: p.x + r(in: -6...6), y: p.y + r(in: -3...3)),
                             velocity: CGVector(dx: 0, dy: r(in: -120 ... -55)),
-                            born: now, life: Double(r(in: 1.0...1.7)), size: [10, 12, 14].randomElement()!,
+                            born: now, life: Double(r(in: 1.0...1.7)), size: [10, 11, 13].randomElement(using: &rng)!,
                             color: color, angle: 0, spin: 0, phase: 0, effect: effect,
-                            seed: Int.random(in: 0..<1_000_000))
+                            seed: Int.random(in: 0..<1_000_000, using: &rng))
         case .none:
             return Particle(position: p, velocity: .zero, born: now, life: 0, size: 0, color: color,
                             angle: 0, spin: 0, phase: 0, effect: .none)
@@ -158,15 +232,15 @@ struct Particle {
     mutating func step(_ dt: CGFloat, now: TimeInterval) {
         switch effect {
         case .stars:
-            velocity.dy -= 320 * dt
-            velocity.dx *= 1 - 0.8 * dt
+            velocity.dy -= 140 * dt
+            velocity.dx *= 1 - 1.2 * dt
         case .snow:
             let age = CGFloat(now - born)
-            velocity.dx = 18 * sin(phase + age * 2.6)
-            velocity.dy = max(velocity.dy - 15 * dt, -70)
+            velocity.dx = 14 * sin(phase + age * 2.2)
+            velocity.dy = max(velocity.dy - 6 * dt, -60)
         case .sparkles:
-            velocity.dx *= 1 - 2.5 * dt
-            velocity.dy *= 1 - 2.5 * dt
+            velocity.dx *= 1 - 3 * dt
+            velocity.dy = velocity.dy * (1 - 3 * dt) - 20 * dt
         case .code:
             velocity.dy = max(velocity.dy - 90 * dt, -170)
             velocity.dx *= 1 - 1.2 * dt
@@ -180,48 +254,21 @@ struct Particle {
 
     @MainActor func draw(now: TimeInterval, opacity: CGFloat) {
         let age = CGFloat((now - born) / life)
-        guard age < 1 else { return }
-        // 마지막 40% 동안 흐려진다.
-        let fade = age < 0.6 ? 1 : 1 - (age - 0.6) / 0.4
+        guard age >= 0, age < 1 else { return }
+        // 처음 8%에 피어나고 마지막 40% 동안 흐려진다.
+        let fade = min(1, age / 0.08) * (age < 0.6 ? 1 : 1 - (age - 0.6) / 0.4)
         switch effect {
         case .stars:
-            let s = size * (age < 0.6 ? 1 : 0.5 + 0.5 * fade)
-            let path = Particle.starPath(points: 5, outer: s, inner: s * 0.45, angle: angle, at: position)
-            color.withAlphaComponent(fade * opacity).setFill()
-            path.fill()
-            NSColor(white: 1, alpha: 0.55 * fade * opacity).setFill()
-            Particle.starPath(points: 5, outer: s * 0.4, inner: s * 0.18, angle: angle, at: position).fill()
+            let twinkle = 0.8 + 0.2 * sin(phase + age * 18)
+            let s = size * twinkle * (age < 0.6 ? 1 : 0.6 + 0.4 * fade)
+            Sprites.star(color).draw(centeredAt: position, size: s * 2.6, angle: angle, alpha: fade * opacity)
         case .snow:
-            let s = size
-            let rect = CGRect(x: position.x - s / 2, y: position.y - s / 2, width: s, height: s)
-            // 흰 바탕에서도 보이게 아주 옅은 회청색 테두리를 두른다.
-            NSColor(srgbRed: 0.45, green: 0.58, blue: 0.78, alpha: 0.7 * fade * opacity).setStroke()
-            let dot = NSBezierPath(ovalIn: rect)
-            dot.lineWidth = 0.8
-            dot.stroke()
-            color.withAlphaComponent(0.95 * fade * opacity).setFill()
-            dot.fill()
-            if s > 5 {
-                let flake = NSBezierPath()
-                for k in 0..<3 {
-                    let a = angle + CGFloat(k) * .pi / 3
-                    let d = CGVector(dx: cos(a) * s * 0.95, dy: sin(a) * s * 0.95)
-                    flake.move(to: CGPoint(x: position.x - d.dx, y: position.y - d.dy))
-                    flake.line(to: CGPoint(x: position.x + d.dx, y: position.y + d.dy))
-                }
-                flake.lineWidth = 0.9
-                flake.lineCapStyle = .round
-                NSColor(white: 1, alpha: 0.9 * fade * opacity).setStroke()
-                flake.stroke()
-            }
+            let flicker = 0.85 + 0.15 * sin(phase + age * 6)
+            Sprites.flake.draw(centeredAt: position, size: size * 2.2, angle: 0, alpha: fade * opacity * flicker)
         case .sparkles:
-            let twinkle = 0.55 + 0.45 * sin(phase + age * 14)
-            let s = size * twinkle * (0.4 + 0.6 * fade)
-            color.withAlphaComponent(fade * opacity).setFill()
-            Particle.starPath(points: 4, outer: s, inner: s * 0.22, angle: angle, at: position).fill()
-            NSColor(white: 1, alpha: 0.85 * fade * opacity).setFill()
-            let c = s * 0.25
-            NSBezierPath(ovalIn: CGRect(x: position.x - c, y: position.y - c, width: c * 2, height: c * 2)).fill()
+            let twinkle = max(0, sin(phase + age * 22))
+            let s = size * (0.6 + 0.4 * twinkle)
+            Sprites.glint(color).draw(centeredAt: position, size: s * 4, angle: 0, alpha: fade * opacity * (0.5 + 0.5 * twinkle))
         case .code:
             let image = GlyphCache.image(LaserEffect.codeGlyphs[seed % LaserEffect.codeGlyphs.count], color: color, size: size)
             image.draw(at: CGPoint(x: position.x - image.size.width / 2, y: position.y - image.size.height / 2),
@@ -249,22 +296,106 @@ struct Particle {
         x ^= x >> 33
         return Int(x & 0xffff)
     }
+}
 
-    static func starPath(points: Int, outer: CGFloat, inner: CGFloat, angle: CGFloat, at c: CGPoint) -> NSBezierPath {
-        let path = NSBezierPath()
-        for k in 0..<(points * 2) {
-            let r = k.isMultiple(of: 2) ? outer : inner
-            let a = angle + CGFloat(k) * .pi / CGFloat(points) + .pi / 2
-            let p = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
-            if k == 0 { path.move(to: p) } else { path.line(to: p) }
+/// 입자 그림. 빛 번짐(방사형 그라데이션)을 입자마다 그리면 무거워서 색(채널당 16단계)별로 한 번 그려 두고 크기만 바꿔 찍는다.
+/// 흰 화면에서도 보이게 입자 아래에 아주 옅은 그림자를 깐다.
+@MainActor
+enum Sprites {
+    struct Sprite {
+        let image: CGImage
+        func draw(centeredAt c: CGPoint, size: CGFloat, angle: CGFloat, alpha: CGFloat) {
+            guard alpha > 0.01, size > 0.5, let ctx = NSGraphicsContext.current?.cgContext else { return }
+            ctx.saveGState()
+            ctx.setAlpha(min(alpha, 1))
+            ctx.translateBy(x: c.x, y: c.y)
+            if angle != 0 { ctx.rotate(by: angle) }
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: -size / 2, y: -size / 2, width: size, height: size))
+            ctx.restoreGState()
         }
-        path.close()
-        return path
+    }
+
+    private static var cache: [String: Sprite] = [:]
+    private static let pixels = 96
+
+    private static func key(_ kind: String, _ color: NSColor) -> (String, NSColor) {
+        let c = color.usingColorSpace(.sRGB) ?? .white
+        func q(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 15).rounded()) }
+        let (r, g, b) = (q(c.redComponent), q(c.greenComponent), q(c.blueComponent))
+        return ("\(kind)|\(r),\(g),\(b)", NSColor(srgbRed: CGFloat(r) / 15, green: CGFloat(g) / 15, blue: CGFloat(b) / 15, alpha: 1))
+    }
+
+    private static func make(_ key: String, _ paint: (CGContext, CGFloat) -> Void) -> Sprite {
+        if let hit = cache[key] { return hit }
+        if cache.count > 600 { cache.removeAll() }
+        let n = pixels
+        let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        paint(ctx, CGFloat(n))
+        let sprite = Sprite(image: ctx.makeImage()!)
+        cache[key] = sprite
+        return sprite
+    }
+
+    private static func radial(_ ctx: CGContext, center: CGPoint, radius: CGFloat, _ stops: [(CGFloat, CGColor)]) {
+        let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map(\.1) as CFArray,
+                                  locations: stops.map(\.0))!
+        ctx.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+    }
+
+    /// 네 갈래 빛살 별: 색 번짐 + 가는 빛살 + 하얀 가운데.
+    static func star(_ color: NSColor) -> Sprite {
+        let (k, c) = key("star", color)
+        return make(k) { ctx, n in
+            let m = CGPoint(x: n / 2, y: n / 2)
+            let core = OKLab.lighten(c, 0.85)
+            ctx.setShadow(offset: .zero, blur: n * 0.03, color: NSColor(white: 0, alpha: 0.16).cgColor)
+            radial(ctx, center: m, radius: n * 0.3, [(0, c.withAlphaComponent(0.55).cgColor), (1, c.withAlphaComponent(0).cgColor)])
+            let path = CGMutablePath()
+            let outer = n * 0.48, inner = n * 0.055
+            for i in 0..<8 {
+                let r = i.isMultiple(of: 2) ? (i % 4 == 0 ? outer : outer * 0.72) : inner
+                let a = CGFloat(i) * .pi / 4 + .pi / 2
+                let p = CGPoint(x: m.x + cos(a) * r, y: m.y + sin(a) * r)
+                if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+            }
+            path.closeSubpath()
+            ctx.addPath(path)
+            ctx.setFillColor(c.cgColor)
+            ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            radial(ctx, center: m, radius: n * 0.14, [(0, core.cgColor), (0.5, core.withAlphaComponent(0.8).cgColor),
+                                                    (1, core.withAlphaComponent(0).cgColor)])
+        }
+    }
+
+    /// 반짝이 한 점: 하얀 가운데에서 색으로 번진다.
+    static func glint(_ color: NSColor) -> Sprite {
+        let (k, c) = key("glint", color)
+        return make(k) { ctx, n in
+            let m = CGPoint(x: n / 2, y: n / 2)
+            let core = OKLab.lighten(c, 0.8)
+            radial(ctx, center: m, radius: n * 0.5, [(0, core.cgColor), (0.2, core.cgColor), (0.32, c.cgColor), (0.55, c.withAlphaComponent(0.3).cgColor),
+                                                   (1, c.withAlphaComponent(0).cgColor)])
+        }
+    }
+
+    /// 눈송이: 가장자리가 부드럽게 풀리는 흰 점. 흰 바탕에서도 보이게 옅은 회청색 그림자를 둔다.
+    static var flake: Sprite {
+        make("flake") { ctx, n in
+            let m = CGPoint(x: n / 2, y: n / 2)
+            radial(ctx, center: m, radius: n * 0.5, [(0, NSColor(srgbRed: 0.35, green: 0.45, blue: 0.6, alpha: 0.28).cgColor),
+                                                   (1, NSColor(srgbRed: 0.35, green: 0.45, blue: 0.6, alpha: 0).cgColor)])
+            radial(ctx, center: m, radius: n * 0.34, [(0, NSColor.white.cgColor), (0.55, NSColor(white: 1, alpha: 0.9).cgColor),
+                                                    (1, NSColor(white: 1, alpha: 0).cgColor)])
+        }
     }
 }
 
 /// 코드·0·1 효과의 글자 그림. 글자마다 CoreText로 매번 그리면 무거워서 색(채널당 16단계)·크기별로 한 번만 그려 둔다.
-/// 바탕이 밝든 어둡든 읽히게 반대 밝기의 얇은 테두리와 번짐을 넣는다.
+/// 바탕이 밝든 어둡든 읽히게 반대 밝기의 옅은 번짐을 깐다.
 @MainActor
 enum GlyphCache {
     private static var images: [String: NSImage] = [:]
@@ -280,23 +411,227 @@ enum GlyphCache {
         let fill = NSColor(srgbRed: CGFloat(r) / 15, green: CGFloat(g) / 15, blue: CGFloat(b) / 15, alpha: 1)
         let light = Item.isLight(fill)
         let shadow = NSShadow()
-        shadow.shadowColor = light ? NSColor(white: 0, alpha: 0.45) : NSColor(white: 1, alpha: 0.45)
-        shadow.shadowBlurRadius = 1.2
+        shadow.shadowColor = light ? NSColor(white: 0, alpha: 0.55) : NSColor(white: 1, alpha: 0.5)
+        shadow.shadowBlurRadius = 2
         shadow.shadowOffset = .zero
         let text = NSAttributedString(string: text, attributes: [
-            .font: NSFont.monospacedSystemFont(ofSize: size, weight: .bold),
+            .font: NSFont.monospacedSystemFont(ofSize: size, weight: .semibold),
             .foregroundColor: fill,
-            .strokeColor: light ? NSColor(white: 0, alpha: 0.5) : NSColor(white: 1, alpha: 0.5),
-            .strokeWidth: -3.0,
             .shadow: shadow,
         ])
-        let pad: CGFloat = 3
+        let pad: CGFloat = 4
         let box = text.size()
         let image = NSImage(size: NSSize(width: ceil(box.width + pad * 2), height: ceil(box.height + pad * 2)), flipped: false) { _ in
             text.draw(at: CGPoint(x: pad, y: pad))
             return true
         }
         images[key] = image
+        return image
+    }
+}
+
+/// 레이저 획 그리기. 캔버스와 설정 미리보기가 같은 코드를 쓴다.
+enum LaserStroke {
+    /// alphas는 점마다 남은 진하기(0이면 이미 사라짐). 진하기가 줄면 굵기도 함께 줄어든다.
+    static func draw(points: [CGPoint], pressures: [CGFloat], alphas: [CGFloat], arrow: Bool,
+                     width baseWidth: CGFloat, color solidColor: NSColor, look: LaserLook, in ctx: CGContext) {
+        guard !points.isEmpty, points.count == alphas.count, points.count == pressures.count,
+              let firstVisible = alphas.firstIndex(where: { $0 > 0 }) else { return }
+        let gradient = look.gradient
+        let uniformPressure = pressures.allSatisfy { $0 == 1 }
+
+        var distance = [CGFloat](repeating: 0, count: points.count)
+        for i in points.indices.dropFirst() {
+            distance[i] = distance[i - 1] + hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)
+        }
+        func color(at d: CGFloat) -> NSColor {
+            gradient.isSolid ? solidColor : gradient.color(at: d / LaserGradient.period, fallback: solidColor)
+        }
+        func width(_ alpha: CGFloat, _ pressure: CGFloat) -> CGFloat {
+            let base = uniformPressure ? baseWidth : baseWidth * (0.2 + 0.8 * pressure)
+            return max(0.5, base * (0.35 + 0.65 * alpha))
+        }
+
+        // 곡선을 1.5pt 간격으로 촘촘히 짚어서 색·진하기·굵기를 짚은 점마다 보간한다.
+        // 마우스 점 사이가 벌어져도 색이 계단처럼 바뀌지 않는다.
+        // 한 가지 색이면 진하기·굵기만 천천히 바뀌니 조금 성기게 짚어도 된다.
+        let sampleSpacing: CGFloat = gradient.isSolid ? 3 : 1.5
+        struct Sample { let point: CGPoint; let alpha: CGFloat; let pressure: CGFloat; let distance: CGFloat }
+        var samples: [Sample] = []
+        let startIndex = max(0, firstVisible - 1)
+        samples.append(Sample(point: points[startIndex], alpha: alphas[startIndex], pressure: pressures[startIndex],
+                              distance: distance[startIndex]))
+        if points.count > 1 {
+            for i in (startIndex + 1)..<points.count {
+                let a = points[i - 1], b = points[i]
+                let (c1, c2) = Item.curveControls(points, to: i)
+                let steps = max(1, Int((distance[i] - distance[i - 1]) / sampleSpacing))
+                for k in 1...steps {
+                    let u = CGFloat(k) / CGFloat(steps), v = 1 - u
+                    let point = CGPoint(
+                        x: v * v * v * a.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * b.x,
+                        y: v * v * v * a.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * b.y)
+                    samples.append(Sample(point: point, alpha: alphas[i - 1] + (alphas[i] - alphas[i - 1]) * u,
+                                          pressure: pressures[i - 1] + (pressures[i] - pressures[i - 1]) * u,
+                                          distance: distance[i - 1] + (distance[i] - distance[i - 1]) * u))
+                }
+            }
+        }
+
+        // 조각 n은 samples[n-1] → samples[n]. 바로 앞 조각까지 겹쳐 그어 평평한 끝이 칠해진 곳 안에 떨어지게 한다.
+        struct Piece { let path: CGPath?; let dot: CGPoint; let width: CGFloat; let color: NSColor; let alpha: CGFloat }
+        var pieces: [Piece] = []
+        func dot(_ sample: Sample, like piece: Piece) -> Piece {
+            Piece(path: nil, dot: sample.point, width: piece.width, color: piece.color, alpha: piece.alpha)
+        }
+        if samples.count == 1 {
+            let only = samples[0]
+            if only.alpha > 0 {
+                pieces.append(Piece(path: nil, dot: only.point, width: width(only.alpha, only.pressure),
+                                    color: color(at: 0), alpha: only.alpha))
+            }
+        } else {
+            var previousDrawn = false
+            for n in 1..<samples.count {
+                let a = samples[n - 1], b = samples[n]
+                let alpha = (a.alpha + b.alpha) / 2
+                guard alpha > 0 else { previousDrawn = false; continue }
+                let path = CGMutablePath()
+                path.move(to: previousDrawn && n >= 2 ? samples[n - 2].point : a.point)
+                if previousDrawn, n >= 2 { path.addLine(to: a.point) }
+                path.addLine(to: b.point)
+                pieces.append(Piece(path: path, dot: b.point, width: width(alpha, (a.pressure + b.pressure) / 2),
+                                    color: color(at: (a.distance + b.distance) / 2), alpha: alpha))
+                previousDrawn = true
+            }
+            // 획의 처음(아직 안 사라졌으면)과 끝만 둥글게. 처음 점은 조각보다 먼저, 끝 점은 나중에 찍는다.
+            if let first = pieces.first, firstVisible == 0 { pieces.insert(dot(samples[0], like: first), at: 0) }
+            if let last = pieces.last, let end = samples.last { pieces.append(dot(end, like: last)) }
+        }
+        guard !pieces.isEmpty else { return }
+
+        let reach = baseWidth * (look.glow ? 4.5 : 1.5) + 6
+        let visible = points[startIndex...]
+        let xs = visible.map(\.x), ys = visible.map(\.y)
+        let bounds = CGRect(x: xs.min()! - reach, y: ys.min()! - reach,
+                            width: xs.max()! - xs.min()! + reach * 2, height: ys.max()! - ys.min()! + reach * 2)
+
+        func pass(widthScale: CGFloat, extra: CGFloat = 0, paint: (Piece) -> NSColor) {
+            ctx.saveGState()
+            ctx.beginTransparencyLayer(in: bounds, auxiliaryInfo: nil)
+            ctx.setBlendMode(.copy)
+            ctx.setLineCap(.butt)
+            ctx.setLineJoin(.round)
+            for piece in pieces {
+                let c = paint(piece).cgColor
+                let w = piece.width * widthScale + extra
+                if let path = piece.path {
+                    ctx.addPath(path)
+                    ctx.setLineWidth(w)
+                    ctx.setStrokeColor(c)
+                    ctx.strokePath()
+                } else {
+                    ctx.setFillColor(c)
+                    ctx.fillEllipse(in: CGRect(x: piece.dot.x - w / 2, y: piece.dot.y - w / 2, width: w, height: w))
+                }
+            }
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
+        }
+        func tinted(_ color: NSColor, _ alpha: CGFloat) -> NSColor {
+            color.withAlphaComponent(color.alphaComponent * alpha * look.opacity)
+        }
+
+        // 네온: 겹겹이 번지는 빛(넓고 옅게 → 좁고 진하게) → 본 획 → 밝은 심지. 빛이 한 겹이면 띠처럼 보인다.
+        if look.glow {
+            for scale: CGFloat in [4.6, 3.8, 3.1, 2.5, 2.0, 1.6] {
+                pass(widthScale: scale) { tinted($0.color, $0.alpha * 0.055) }
+            }
+        }
+        // 흑백: 본 획 아래에 그 자리 색과 반대 밝기의 테두리를 깐다.
+        if gradient.invertedEdge { pass(widthScale: 1, extra: 3) { tinted(LaserGradient.inverted($0.color), $0.alpha) } }
+        pass(widthScale: 1) { tinted($0.color, $0.alpha) }
+        if look.glow {
+            pass(widthScale: 0.42) { tinted(OKLab.lighten($0.color, 0.75), $0.alpha * 0.95) }
+        } else if !gradient.invertedEdge {
+            // 글로우가 없어도 가운데를 살짝 밝혀 납작한 띠가 아니라 둥근 빛줄기처럼 보이게 한다.
+            pass(widthScale: 0.38) { tinted(OKLab.lighten($0.color, 0.35), $0.alpha * 0.55) }
+        }
+
+        if arrow, let headAlpha = alphas.last, headAlpha > 0 {
+            let c = tinted(color(at: distance[points.count - 1]), headAlpha)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+            c.setFill()
+            c.setStroke()
+            Item.drawArrowHead(from: Item.point(in: points, before: max(12, baseWidth * 3)),
+                               to: points[points.count - 1], width: baseWidth)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+}
+
+/// 고정 씨앗 난수(SplitMix64). 미리보기 입자 배치를 매번 같게 만든다.
+struct SeededRandom: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+
+/// 설정 패널의 레이저 미리보기 그림. 캔버스와 같은 획·입자 코드로 그린다.
+@MainActor
+enum LaserPreviewImage {
+    static func make(size: CGSize, look: LaserLook, color: NSColor, width: CGFloat, effect: LaserEffect,
+                     scale: CGFloat = 2) -> NSImage {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return NSImage(size: size) }
+        NSGraphicsContext.current = context
+        let ctx = context.cgContext
+
+        let w = min(max(width, 3), 9)
+        let inset: CGFloat = 18
+        var points: [CGPoint] = []
+        for k in 0...90 {
+            let t = CGFloat(k) / 90
+            points.append(CGPoint(x: inset + (size.width - inset * 2) * t,
+                                  y: size.height * 0.56 + sin(t * .pi * 2.4) * size.height * 0.2))
+        }
+        // 앞쪽 꼬리는 사라지는 중인 모습으로.
+        let alphas = points.indices.map { min(1, CGFloat($0) / CGFloat(points.count) / 0.3) }
+        LaserStroke.draw(points: points, pressures: Array(repeating: 1, count: points.count), alphas: alphas, arrow: false,
+                         width: w, color: color, look: look, in: ctx)
+
+        if effect != .none {
+            var rng = SeededRandom(state: 7)
+            let gradient = look.gradient
+            var length: CGFloat = 0
+            var next: CGFloat = effect.spacing * 1.6
+            for i in 1..<points.count {
+                let a = points[i - 1], b = points[i]
+                length += hypot(b.x - a.x, b.y - a.y)
+                guard length >= next, CGFloat(i) / CGFloat(points.count) > 0.2 else { continue }
+                next += effect.spacing * 1.6
+                let tint = gradient.isSolid ? color : gradient.color(at: length / LaserGradient.period, fallback: color)
+                var particle = Particle.make(effect, at: b, color: tint, width: w, now: 0, using: &rng)
+                let age = Double(CGFloat.random(in: 0.1...0.45, using: &rng)) * particle.life
+                var t: Double = 0
+                while t < age { particle.step(1.0 / 60, now: t); t += 1.0 / 60 }
+                particle.draw(now: age, opacity: look.opacity)
+            }
+        }
+        context.flushGraphics()
+        let image = NSImage(size: size)
+        image.addRepresentation(rep)
         return image
     }
 }

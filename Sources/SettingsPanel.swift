@@ -280,7 +280,7 @@ struct SettingsView: View {
 
     private func fill(for gradient: LaserGradient) -> AnyShapeStyle {
         if gradient.isSolid { return AnyShapeStyle(Color(nsColor: s.color)) }
-        return AnyShapeStyle(LinearGradient(colors: gradient.colors.map { Color(nsColor: $0) },
+        return AnyShapeStyle(LinearGradient(colors: gradient.previewColors().map { Color(nsColor: $0) },
                                             startPoint: .leading, endPoint: .trailing))
     }
 
@@ -543,7 +543,7 @@ private struct Chip: View {
     }
 }
 
-/// 레이저 꾸미기 미리보기: 어두운 칸에 물결 한 줄과 효과 장식 몇 개.
+/// 레이저 꾸미기 미리보기: 어두운 칸에 실제 레이저와 같은 코드로 그린 물결 한 줄.
 private struct LaserPreview: View {
     let gradient: LaserGradient
     let solid: NSColor
@@ -553,81 +553,14 @@ private struct LaserPreview: View {
     let effect: LaserEffect
 
     var body: some View {
-        Canvas { context, size in
-            let w = min(max(width, 3), 10)
-            var wave = Path()
-            let inset: CGFloat = 16
-            for k in 0...60 {
-                let x = inset + (size.width - inset * 2) * CGFloat(k) / 60
-                let y = size.height * 0.42 + sin(CGFloat(k) / 60 * .pi * 3) * size.height * 0.2
-                if k == 0 { wave.move(to: CGPoint(x: x, y: y)) } else { wave.addLine(to: CGPoint(x: x, y: y)) }
-            }
-            let shading: GraphicsContext.Shading = gradient.isSolid
-                ? .color(Color(nsColor: solid))
-                : .linearGradient(Gradient(colors: gradient.colors.map { Color(nsColor: $0) }),
-                                  startPoint: CGPoint(x: inset, y: 0), endPoint: CGPoint(x: size.width - inset, y: 0))
-            var layer = context
-            layer.opacity = opacity
-            if gradient.invertedEdge {
-                let edge: GraphicsContext.Shading = .linearGradient(
-                    Gradient(colors: gradient.edgeColors.map { Color(nsColor: $0) }),
-                    startPoint: CGPoint(x: inset, y: 0), endPoint: CGPoint(x: size.width - inset, y: 0))
-                layer.stroke(wave, with: edge, style: StrokeStyle(lineWidth: w + 3, lineCap: .round, lineJoin: .round))
-            }
-            if glow {
-                var halo = layer
-                halo.opacity = opacity * 0.28
-                halo.stroke(wave, with: shading, style: StrokeStyle(lineWidth: w * 2.8, lineCap: .round, lineJoin: .round))
-            }
-            layer.stroke(wave, with: shading, style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
-            if glow {
-                layer.stroke(wave, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: w * 0.3, lineCap: .round))
-            }
-            // 장식은 위치를 고정해서 그린다(미리보기라 움직이지 않는다).
-            let spots: [(CGFloat, CGFloat, CGFloat)] = [(0.12, 0.75, 1), (0.27, 0.9, 0.7), (0.4, 0.68, 0.85), (0.55, 0.88, 1),
-                                                        (0.68, 0.72, 0.75), (0.8, 0.92, 0.9), (0.9, 0.7, 0.7)]
-            for (i, spot) in spots.enumerated() {
-                let c = CGPoint(x: size.width * spot.0, y: size.height * spot.1)
-                let tint = gradient.isSolid ? Color(nsColor: solid)
-                    : Color(nsColor: gradient.color(at: CGFloat(i) / CGFloat(spots.count), fallback: solid))
-                switch effect {
-                case .none:
-                    break
-                case .stars:
-                    layer.fill(star(5, outer: 5.5 * spot.2, inner: 2.4 * spot.2, at: c, angle: CGFloat(i)), with: .color(tint))
-                case .snow:
-                    let r = 2.6 * spot.2
-                    let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-                    layer.fill(dot, with: .color(Color(red: 0.93, green: 0.97, blue: 1)))
-                case .sparkles:
-                    layer.fill(star(4, outer: 5 * spot.2, inner: 1.2 * spot.2, at: c, angle: 0), with: .color(tint))
-                case .code:
-                    let glyph = LaserEffect.codeGlyphs[(i * 7) % LaserEffect.codeGlyphs.count]
-                    layer.draw(Text(glyph).font(.system(size: 9 + 2 * spot.2, weight: .bold, design: .monospaced))
-                        .foregroundColor(tint), at: c)
-                case .binary:
-                    for k in 0..<3 {
-                        layer.draw(Text((i + k).isMultiple(of: 2) ? "1" : "0")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundColor(tint.opacity(k == 0 ? 1 : 0.6 - 0.2 * Double(k))),
-                                   at: CGPoint(x: c.x, y: c.y - CGFloat(k) * 9))
-                    }
-                }
-            }
+        GeometryReader { proxy in
+            Image(nsImage: LaserPreviewImage.make(
+                size: proxy.size,
+                look: LaserLook(gradient: gradient, opacity: CGFloat(opacity), glow: glow),
+                color: solid, width: width, effect: effect))
         }
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: 0.12)))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-
-    private func star(_ points: Int, outer: CGFloat, inner: CGFloat, at c: CGPoint, angle: CGFloat) -> Path {
-        var path = Path()
-        for k in 0..<(points * 2) {
-            let r = k.isMultiple(of: 2) ? outer : inner
-            let a = angle + CGFloat(k) * .pi / CGFloat(points) - .pi / 2
-            let p = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
-            if k == 0 { path.move(to: p) } else { path.addLine(to: p) }
-        }
-        path.closeSubpath()
-        return path
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
