@@ -169,6 +169,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
                 window.orderOut(nil)
             }
         }
+        updateEditorWindowLevels()
         if drawing { panel.show(near: screenUnderMouse()) } else { panel.orderOut(nil) }
         updateStatusIcon()
         NotificationCenter.default.post(name: AppController.stateDidChange, object: nil)
@@ -380,11 +381,18 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     private func present(_ controller: NSWindowController?) {
         settingsPanel?.hide()
         guard let window = controller?.window else { return }
-        window.level = drawing ? NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 2) : .normal
-        window.collectionBehavior = drawing ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        updateEditorWindowLevels()
         NSApp.activate(ignoringOtherApps: true)
         controller?.showWindow(nil)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    private func updateEditorWindowLevels() {
+        let overlayVisible = drawing || settings.ghost || settings.halo
+        for window in [shortcutsWindow?.window, colorsWindow?.window].compactMap({ $0 }) {
+            window.level = overlayVisible ? NSWindow.Level(rawValue: OverlayWindow.overlayLevel.rawValue + 2) : .normal
+            window.collectionBehavior = overlayVisible ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        }
     }
 
     private func showAlert(_ title: String, _ message: String) {
