@@ -309,7 +309,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             if alpha > 0 {
                 let path = NSBezierPath()
                 path.move(to: points[start])
-                for i in (start + 1)...end { path.line(to: points[i]) }
+                for i in (start + 1)...end {
+                    let (c1, c2) = Item.curveControls(points, to: i)
+                    path.curve(to: points[i], controlPoint1: c1, controlPoint2: c2)
+                }
                 let pressure = pressures[start...end].reduce(0, +) / CGFloat(end - start + 1)
                 let w = width(alpha, pressure)
                 Item.style(path, w)

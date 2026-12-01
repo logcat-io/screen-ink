@@ -210,28 +210,61 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusClicked)
-        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseDown])
+        statusItem.button?.sendAction(on: [.leftMouseUp])
+        // 오른쪽·⌃·⌥ 클릭은 버튼에 닿기 전에 여기서 가로챈다. 버튼 action에 맡기면 macOS가
+        // 오른쪽 클릭을 왼쪽 클릭처럼 넘겨서 그리기 모드가 켜져 버리는 일이 있었다.
+        statusMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .rightMouseUp]) { [weak self] event in
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                // 모니터마다 메뉴 막대 아이콘 창이 따로 있다. 우리 앱의 메뉴 막대 창은 이 아이콘뿐이라 어느 쪽이든 받는다.
+                guard let self, let window = event.window, window.className.contains("StatusBar") else { return false }
+                return self.handleStatusMouse(type: event.type, flags: event.modifierFlags, anchor: window.frame)
+            }
+            return handled ? nil : event
+        }
         updateStatusIcon()
+    }
+
+    private var statusMonitor: Any?
+
+    /// 메뉴 막대 아이콘에 들어온 마우스 이벤트 중 설정 패널 쪽이면 처리하고 true.
+    private func handleStatusMouse(type: NSEvent.EventType, flags: NSEvent.ModifierFlags, anchor: CGRect) -> Bool {
+        switch type {
+        case .rightMouseDown:
+            toggleSettings(anchor: anchor, below: true)
+            return true
+        case .rightMouseUp:
+            return true
+        case .leftMouseDown where flags.contains(.control) || flags.contains(.option):
+            toggleSettings(anchor: anchor, below: true)
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func openSettingsFromStatusItem(anchor: CGRect? = nil) {
+        guard let anchor = anchor ?? statusItem.button?.window?.frame else { return }
+        toggleSettings(anchor: anchor, below: true)
     }
 
     private func updateStatusIcon() {
         statusItem?.button?.image = LogoMark.statusImage(active: drawing, ghost: settings.ghost)
     }
 
-    /// 왼쪽 클릭은 그리기 토글, 오른쪽·⌃·⌥ 클릭은 설정 패널.
-    /// 오른쪽은 누르는 순간(rightMouseDown)에 열어서 메뉴 추적에 기대지 않는다.
+    /// 왼쪽 클릭은 그리기 토글. 오른쪽·⌃·⌥ 클릭은 위 모니터가 먼저 처리하지만,
+    /// 혹시 버튼 action으로 넘어와도 그리기를 켜지 않고 설정 패널을 연다.
     @objc private func statusClicked() {
         let event = NSApp.currentEvent
-        let wantsSettings = event?.type == .rightMouseDown
-            || event?.modifierFlags.contains(.control) == true
-            || event?.modifierFlags.contains(.option) == true
-        if wantsSettings {
-            guard let anchor = statusItem.button?.window?.frame else { return }
-            toggleSettings(anchor: anchor, below: true)
-        } else {
-            settingsPanel?.hide()
-            toggleDrawing()
+        let rightButton = [.rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp].contains(event?.type)
+        let modified = event?.modifierFlags.contains(.control) == true || event?.modifierFlags.contains(.option) == true
+        if rightButton || modified {
+            if settingsPanel?.isVisible != true {
+                openSettingsFromStatusItem(anchor: NSApp.currentEvent?.window?.frame)
+            }
+            return
         }
+        settingsPanel?.hide()
+        toggleDrawing()
     }
 
     private var settingsPanel: SettingsPanel?

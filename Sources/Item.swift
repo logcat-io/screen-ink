@@ -133,6 +133,24 @@ struct Item {
         return path
     }
 
+    /// points[i-1] → points[i] 구간을 곡선으로 잇는 3차 베지어 제어점 두 개.
+    /// 구심(centripetal) Catmull-Rom이라 모든 점을 지나고, 점 간격이 고르지 않아도 고리나 튀어나옴이 없다.
+    /// 앞뒤 구간과 접선이 이어져서 구간을 나눠 그려도 꺾이지 않는다.
+    static func curveControls(_ points: [CGPoint], to i: Int) -> (CGPoint, CGPoint) {
+        let p1 = points[i - 1], p2 = points[i]
+        let p0 = i >= 2 ? points[i - 2] : p1
+        let p3 = i + 1 < points.count ? points[i + 1] : p2
+        func dist(_ a: CGPoint, _ b: CGPoint) -> CGFloat { sqrt(hypot(b.x - a.x, b.y - a.y)) }
+        let d1 = dist(p0, p1), d2 = dist(p1, p2), d3 = dist(p2, p3)
+        guard d2 > 1e-4 else { return (p1, p2) }
+        func blend(_ a: CGPoint, _ wa: CGFloat, _ b: CGPoint, _ wb: CGFloat, _ c: CGPoint, _ wc: CGFloat, _ div: CGFloat) -> CGPoint {
+            CGPoint(x: (a.x * wa + b.x * wb + c.x * wc) / div, y: (a.y * wa + b.y * wb + c.y * wc) / div)
+        }
+        let c1 = d1 < 1e-4 ? p1 : blend(p2, d1 * d1, p0, -d2 * d2, p1, 2 * d1 * d1 + 3 * d1 * d2 + d2 * d2, 3 * d1 * (d1 + d2))
+        let c2 = d3 < 1e-4 ? p2 : blend(p1, d3 * d3, p3, -d2 * d2, p2, 2 * d3 * d3 + 3 * d3 * d2 + d2 * d2, 3 * d3 * (d3 + d2))
+        return (c1, c2)
+    }
+
     static func drawStroke(points: [CGPoint], pressures: [CGFloat], width: CGFloat) {
         guard let first = points.first else { return }
         if points.count == 1 {
