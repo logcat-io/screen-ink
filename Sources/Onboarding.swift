@@ -107,7 +107,7 @@ private struct OnboardingView: View {
     }
 
     private var exitNote: String {
-        if model.key(.exit) == "Esc" { return "Esc를 누르면 그림을 숨기고 원래 앱으로 돌아가." }
+        if model.key(.exit) == "Esc" { return "Esc를 누르면 그리기를 끝내고 원래 앱으로 돌아가." }
         return "기본 종료 키는 Esc야. 지금은 위에 표시된 설정을 따라. 도구 패널의 종료 버튼으로도 나갈 수 있어."
     }
 
