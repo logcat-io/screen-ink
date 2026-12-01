@@ -4,6 +4,8 @@ import AppKit
 struct Item {
     enum Shape {
         case stroke(points: [CGPoint], pressures: [CGFloat], arrow: Bool)
+        /// 형광펜: 넓고 반투명한 한 줄. 한 경로로 칠해서 획이 스스로 겹쳐도 진해지지 않는다.
+        case highlight(points: [CGPoint])
         case line(from: CGPoint, to: CGPoint, arrow: Bool)
         case rect(CGRect)
         case roundedRect(CGRect)
@@ -17,6 +19,14 @@ struct Item {
     var width: CGFloat
     /// 사각형·원의 속 채우기. 다른 모양은 무시한다.
     var fill: ShapeFill = .none
+
+    /// 형광펜 너비: 펜 굵기의 약 세 배.
+    static func highlightWidth(_ penWidth: CGFloat) -> CGFloat { min(max(12, penWidth * 3 + 6), 90) }
+
+    /// 형광펜 색: 불투명한 색은 40%로 낮추고, 이미 반투명한 색(형광펜 팔레트)은 그대로 쓴다.
+    static func highlightColor(_ color: NSColor) -> NSColor {
+        color.alphaComponent > 0.95 ? color.withAlphaComponent(0.4) : color
+    }
 
     static func cornerRadius(_ r: CGRect, width: CGFloat) -> CGFloat {
         min(min(r.width, r.height) * 0.22, 22 + width)
@@ -42,6 +52,13 @@ struct Item {
                 let from = Item.point(in: points, before: max(12, width * 3))
                 Item.drawArrowHead(from: from, to: end, width: width)
             }
+        case let .highlight(points):
+            Item.highlightColor(color).setStroke()
+            let path = Item.smoothPath(points)
+            path.lineWidth = width
+            path.lineCapStyle = .square
+            path.lineJoinStyle = .round
+            path.stroke()
         case let .line(a, b, arrow):
             var end = b
             if arrow {
@@ -198,7 +215,7 @@ struct Item {
 
     private var outline: CGPath? {
         switch shape {
-        case let .stroke(points, _, _):
+        case let .stroke(points, _, _), let .highlight(points):
             return Item.smoothPath(points).cgPath
         case let .line(a, b, _):
             let path = CGMutablePath()
@@ -243,6 +260,8 @@ struct Item {
         switch shape {
         case let .stroke(points, pressures, arrow):
             shape = .stroke(points: points.map(move), pressures: pressures, arrow: arrow)
+        case let .highlight(points):
+            shape = .highlight(points: points.map(move))
         case let .line(a, b, arrow):
             shape = .line(from: move(a), to: move(b), arrow: arrow)
         case let .rect(r):

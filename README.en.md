@@ -16,7 +16,7 @@ Draw pens, arrows, shapes and text over whatever is on screen while you present 
 
 ## Features
 
-- **Drawing**: pen, line, arrow, rectangle, rounded rectangle, circle, ellipse, text and numbered badges. Rectangles and circles can be translucent or solid filled. Eraser, move tool and 200 undo steps per screen
+- **Drawing**: pen, highlighter, line, arrow, rectangle, rounded rectangle, circle, ellipse, text and numbered badges. Rectangles and circles can be translucent or solid filled. Eraser, move tool and 200 undo steps per screen
 - **Laser**: a pen whose tail fades 0.25 s after you draw it. Ten gradients like aurora, champagne, rose gold, black & white and terminal green, adjustable transparency, neon glow, and falling stars, snow, sparkles, code symbols or 0s and 1s
 - **Presenting**: flashlight (only the area around the cursor stays lit), cursor halo (a yellow ring around the cursor, even with drawing off), whiteboard
 - **Ghost mode**: drawings stay on screen while clicks pass through to the app underneath. Hold `fn` to draw again
@@ -101,6 +101,7 @@ The tool panel lays the tools out two to a row. Hover over an icon to see its na
 | Key | Tool | Notes |
 |---|---|---|
 | `P` | Pen | Freehand. With a tablet pen, pressure changes the width |
+| `M` | Highlighter | A translucent band about three times the pen width. It doesn't get darker where one stroke crosses itself. Hold `Shift` for a straight horizontal, vertical or 45° line, handy for underlining. Colors that are already translucent, like the highlighter palette, keep their own transparency |
 | `V` | Laser | Draws like a pen, then fades from the oldest part first |
 | `L` | Line | |
 | `A` | Arrow | |

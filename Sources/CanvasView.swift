@@ -179,15 +179,18 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     /// 커서 위치에 지금 굵기만 한 점과 숫자를 그린다.
     private func drawSizeHint(at m: CGPoint) {
-        let d = max(settings.width, 2)
+        let highlighter = settings.tool == .highlighter
+        let d = highlighter ? Item.highlightWidth(settings.width) : max(settings.width, 2)
         let dot = CGRect(x: m.x - d / 2, y: m.y - d / 2, width: d, height: d)
-        settings.color.setFill()
-        NSBezierPath(ovalIn: dot).fill()
-        let ring = NSBezierPath(ovalIn: dot.insetBy(dx: -3, dy: -3))
+        // 형광펜은 실제로 칠해질 너비와 투명도의 네모, 펜은 굵기만 한 점.
+        let mark = highlighter ? NSBezierPath(rect: dot) : NSBezierPath(ovalIn: dot)
+        (highlighter ? Item.highlightColor(settings.color) : settings.color).setFill()
+        mark.fill()
+        let ring = highlighter ? NSBezierPath(rect: dot.insetBy(dx: -3, dy: -3)) : NSBezierPath(ovalIn: dot.insetBy(dx: -3, dy: -3))
         NSColor(white: 1, alpha: 0.9).setStroke()
         ring.lineWidth = 1.5
         ring.stroke()
-        drawLabel("\(Int(settings.width.rounded()))pt", at: CGPoint(x: m.x + d / 2 + 8, y: m.y - 9), size: 11)
+        drawLabel("\(Int(d.rounded()))pt", at: CGPoint(x: m.x + d / 2 + 8, y: m.y - 9), size: 11)
     }
 
     /// 어두운 둥근 상자에 흰 글씨 한 줄. origin은 상자의 왼쪽 아래.
@@ -255,6 +258,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             laserLength = 0
             emitCarry = 0
             currentLook = .current
+        case .highlighter:
+            current = Item(shape: .highlight(points: [p]), color: settings.color, width: Item.highlightWidth(settings.width))
         case .line, .arrow, .rect, .roundRect, .circle, .ellipse:
             current = shapeItem(from: p, to: p, modifiers: [])
         case .text:
@@ -291,6 +296,19 @@ final class CanvasView: NSView, NSTextFieldDelegate {
                     laserLength += hypot(p.x - last.x, p.y - last.y)
                 }
             }
+        case .highlighter:
+            guard var item = current, case let .highlight(points) = item.shape, let first = points.first else { return }
+            if event.modifierFlags.contains(.shift) {
+                // Shift: 누른 점에서 수평·수직·45° 곧은 줄. 글줄 밑에 긋기 좋다.
+                let step: CGFloat = .pi / 4
+                let angle = (atan2(p.y - first.y, p.x - first.x) / step).rounded() * step
+                let length = hypot(p.x - first.x, p.y - first.y)
+                item.shape = .highlight(points: [first, CGPoint(x: first.x + length * cos(angle), y: first.y + length * sin(angle))])
+            } else {
+                if let last = points.last, hypot(last.x - p.x, last.y - p.y) < 1 { return }
+                item.shape = .highlight(points: points + [p])
+            }
+            current = item
         case .line, .arrow, .rect, .roundRect, .circle, .ellipse:
             current = shapeItem(from: dragStart, to: p, modifiers: event.modifierFlags)
         case .hand:
@@ -441,12 +459,21 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             settings.eraserRadius = (settings.eraserRadius + step).clamped(4, 150)
         } else {
             settings.width = (settings.width + step * 0.5).clamped(1, 40)
-            current?.width = settings.width
+            applyWidthToCurrent()
         }
     }
 
     /// −/+ 한 번. 그리는 중인 획·도형에도 바로 반영하고, 커서에 새 크기를 잠깐 보여 준다.
     /// 굵을수록 한 칸을 크게 잡아서 1→40을 너무 오래 누르지 않게 한다(오르내림이 서로 되돌아가게 맞춤).
+    /// 그리는 중인 획에도 새 굵기를 바로 적용한다. 형광펜은 펜 굵기에서 너비를 다시 계산한다.
+    private func applyWidthToCurrent() {
+        if case .highlight? = current?.shape {
+            current?.width = Item.highlightWidth(settings.width)
+        } else {
+            current?.width = settings.width
+        }
+    }
+
     func adjustSize(_ direction: CGFloat) {
         if settings.flashlight {
             settings.flashlightRadius = (settings.flashlightRadius + direction * 20).clamped(30, 800)
@@ -456,7 +483,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             let w = settings.width.rounded()
             let step: CGFloat = direction > 0 ? (w < 10 ? 1 : w < 20 ? 2 : 4) : (w <= 10 ? 1 : w <= 20 ? 2 : 4)
             settings.width = (w + direction * step).clamped(1, 40)
-            current?.width = settings.width
+            applyWidthToCurrent()
         }
         sizeHintUntil = ProcessInfo.processInfo.systemUptime + 0.8
         sizeHintVisible = true

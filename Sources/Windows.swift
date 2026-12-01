@@ -190,6 +190,7 @@ final class ToolPanelView: NSView, NSViewToolTipOwner {
             return button({ tool.symbol }, action?.title ?? tool.rawValue, action, selected: { s.tool == tool }) { s.tool = tool }
         }
         tools.append(button({ "flashlight.on.fill" }, "손전등", .flashlight, selected: { s.flashlight }) { s.flashlight.toggle() })
+        tools.append(button({ "rectangle.inset.filled" }, "화이트보드", .whiteboard, selected: { s.whiteboard }) { s.whiteboard.toggle() })
         stride(from: 0, to: tools.count, by: 2).forEach { i in row(36, [tools[i], i + 1 < tools.count ? tools[i + 1] : nil]) }
         divider()
 
@@ -225,14 +226,11 @@ final class ToolPanelView: NSView, NSViewToolTipOwner {
             button({ "arrow.uturn.backward" }, "실행 취소", .undo) { [weak self] in self?.controller?.undoActive() },
             button({ "arrow.uturn.forward" }, "다시 실행", .redo) { [weak self] in self?.controller?.redoActive() },
         ])
-        row(36, [
-            button({ "rectangle.inset.filled" }, "화이트보드", .whiteboard, selected: { s.whiteboard }) { s.whiteboard.toggle() },
-            button({ "trash" }, "이 화면 지우기", .clear) { [weak self] in self?.controller?.clearActive() },
-        ])
         divider()
         row(36, [
-            button({ "gearshape" }, "설정", .settings) { [weak self] in self?.controller?.toggleSettingsFromPanel() },
-            button({ "xmark" }, "그리기 끝내기", .exit) { [weak self] in self?.controller?.exitDrawing() },
+            button({ "trash" }, "이 화면 지우기", .clear, size: 14) { [weak self] in self?.controller?.clearActive() },
+            button({ "gearshape" }, "설정", .settings, size: 14) { [weak self] in self?.controller?.toggleSettingsFromPanel() },
+            button({ "xmark" }, "그리기 끝내기", .exit, size: 13) { [weak self] in self?.controller?.exitDrawing() },
         ])
         return y + m
     }
@@ -306,6 +304,11 @@ final class ToolPanelView: NSView, NSViewToolTipOwner {
             ring = true; d = 6 + (s.flashlightRadius - 30) / 770 * 16
         } else if s.tool == .eraser {
             ring = true; d = 6 + (s.eraserRadius - 4) / 146 * 16
+        } else if s.tool == .highlighter {
+            let w = min(Item.highlightWidth(s.width), 90) / 90 * 20 + 2
+            Item.highlightColor(s.color).setFill()
+            NSBezierPath(roundedRect: CGRect(x: r.midX - 9, y: r.midY - w / 2, width: 18, height: w), xRadius: 1.5, yRadius: 1.5).fill()
+            return
         } else {
             ring = false; d = max(2, min(s.width, 22))
         }
