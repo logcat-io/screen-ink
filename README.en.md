@@ -8,7 +8,7 @@
 
 <p align="center"><a href="README.md">한국어</a> · <b>English</b></p>
 
-<p align="center"><img src="docs/images/hero.png" alt="Rectangle, arrow, text, numbered badges and a highlighter drawn over an app window, with a rainbow laser scattering stars. The tool panel sits on the left."></p>
+<p align="center"><img src="docs/images/hero.png" alt="Rectangle, arrow, text, numbered badges and a highlighter drawn over an app window, with a prism laser scattering stars. The tool panel sits on the left."></p>
 
 Draw pens, arrows, shapes and text over whatever is on screen while you present or record. I used [ScreenBrush](https://apps.apple.com/app/screenbrush/id1233965871) and wanted something I could adjust to my own hands, so I rebuilt the same behavior from scratch. I did not read or copy the original's code or assets. I worked only from its App Store description and its bundle metadata (Info.plist and the file list).
 
@@ -16,14 +16,15 @@ Draw pens, arrows, shapes and text over whatever is on screen while you present 
 
 ## Features
 
-- **Drawing**: pen, line, arrow, rectangle, ellipse, text and numbered badges. Eraser, move tool and 200 undo steps per screen
-- **Laser**: a pen whose tail fades 0.25 s after you draw it. Gradients like rainbow, sunset, black & white and terminal green, adjustable transparency, neon glow, and falling stars, snow, sparkles, code symbols or 0s and 1s
+- **Drawing**: pen, line, arrow, rectangle, rounded rectangle, circle, ellipse, text and numbered badges. Rectangles and circles can be translucent or solid filled. Eraser, move tool and 200 undo steps per screen
+- **Laser**: a pen whose tail fades 0.25 s after you draw it. Ten gradients like aurora, champagne, rose gold, black & white and terminal green, adjustable transparency, neon glow, and falling stars, snow, sparkles, code symbols or 0s and 1s
 - **Presenting**: flashlight (only the area around the cursor stays lit), cursor halo (a yellow ring around the cursor, even with drawing off), whiteboard
 - **Ghost mode**: drawings stay on screen while clicks pass through to the app underneath. Hold `fn` to draw again
 - **Colors**: an 8-slot palette, per-slot transparency, 8 preset palettes
 - **Shortcuts**: you can rebind every action. Keys are stored by physical position, so they work under any input source
-- **Export**: copy or save only what you drew, as a transparent PNG
-- **Multiple displays**: each display gets its own canvas
+- **Export**: copy or save only what you drew, as a transparent PNG. After saving you can jump straight to the file in Finder
+- **Multiple displays**: each display gets its own canvas. Unplug a display and plug it back in, and its drawings come back
+- **First-run guide**: the first launch shows a one-page guide. The `?` button in the settings panel opens it again
 
 ## Install
 
@@ -66,23 +67,24 @@ The build breaks if the Command Line Tools default to an SDK newer than the comp
 
 ## Getting started
 
-1. Launch the app. A brush stroke icon appears in the menu bar. It has no Dock icon.
+1. Launch the app. A brush stroke icon appears in the menu bar. It has no Dock icon. The first launch also opens a short guide.
 2. Press `⌃⌥D` or left-click the icon to start drawing. The tool panel appears on the left.
-3. Draw with the mouse. To stop, press `Esc` or `⌃⌥D`, or click ⊗ at the bottom of the panel.
+3. Draw with the mouse. To stop, press `Esc` or `⌃⌥D`, or click ✕ at the bottom of the panel.
 
 In drawing mode a transparent layer covers the whole screen, menu bar and Dock included, so you can't click the menu bar icon. Use the keys to leave.
 
 ### Settings panel
 
-<img src="docs/images/settings.png" width="420" align="right" alt="Settings panel: screen toggle chips, laser styling, pen width and colors, preset palettes">
+<img src="docs/images/settings.png" width="420" align="right" alt="Settings panel: four screen mode tiles, laser styling, pen width, shape fill and colors, preset palettes">
 
 Right-click the menu bar icon (or `⌃`/`⌥`-click it) to open the settings panel below it. While drawing, click the gear (⚙) in the tool panel or right-click an empty spot on it, and the settings panel opens beside the tool panel. Click outside or press `Esc` to close it.
 
-- Chips along the top: 고스트 모드 (ghost mode), 화이트보드 (whiteboard), 손전등 (flashlight), 커서 헤일로 (cursor halo). An active chip fills with the accent color
-- 펜 (pen): width, 8 colors, change the current color, open the color editor
+- Tiles along the top: 고스트 모드 (ghost mode), 화이트보드 (whiteboard), 손전등 (flashlight), 커서 헤일로 (cursor halo). Each tile shows its shortcut, and an active tile fills with the accent color
+- 펜·도형 (pen & shapes): width, 도형 채우기 (shape fill), 8 colors, change the current color, open the color editor
 - 레이저 꾸미기 (laser styling) and 레이저가 사라지는 시간 (laser fade timing)
 - 팔레트 (palette): 8 preset palettes
-- Bottom row: clear all screens, save PNG, shortcuts, launch at login, quit
+- Bottom row: clear all screens, save as PNG, shortcuts, launch at login, quit
+- `?` at the top right: opens the getting-started guide again
 
 | Icon | State |
 |---|---|
@@ -94,7 +96,7 @@ Right-click the menu bar icon (or `⌃`/`⌥`-click it) to open the settings pan
 
 ## Tools
 
-Click a tool in the panel or press its key. You can rebind every key. These are the defaults.
+The tool panel lays the tools out two to a row. Hover over an icon to see its name and shortcut. You can rebind every key. These are the defaults.
 
 | Key | Tool | Notes |
 |---|---|---|
@@ -102,8 +104,11 @@ Click a tool in the panel or press its key. You can rebind every key. These are 
 | `V` | Laser | Draws like a pen, then fades from the oldest part first |
 | `L` | Line | |
 | `A` | Arrow | |
-| `R` | Rectangle | |
-| `O` | Ellipse | |
+| `R` | Rectangle | Hold `Shift` for a square |
+| `⇧R` | Rounded rectangle | |
+| `O` | Circle | Always round, whichever way you drag |
+| `⇧O` | Ellipse | Hold `Shift` for a circle |
+| `⇧F` | Shape fill | Cycles rectangles and circles through outline → translucent → solid. The fill button in the panel and the settings panel do the same |
 | `T` | Text | Type where you click. `↩` confirms, `Esc` cancels |
 | `E` | Eraser | Removes any drawing it touches, whole |
 | `H` | Move | Drag a drawing to a new spot |
@@ -117,9 +122,11 @@ You can't rebind these.
 - Hold `⌥` when you lift the pen to add an arrowhead to the end of the stroke.
 - Drag with `⌃⌥` held to erase, whatever tool you have. The eraser end of a tablet pen does the same.
 - Drag with `Shift` held to snap lines to 45° steps and keep rectangles and ellipses square or round.
+- Hold `⌥` while drawing a rectangle or circle to grow it from the point you pressed.
+- With the move tool you can grab a translucent or solid shape anywhere inside it.
 - Tap `Shift` alone to toggle the flashlight.
 - Press `⌃1` through `⌃0` to stamp numbered badges 1–10 at the cursor.
-- Scroll to change the width (1–40). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius.
+- Scroll to change the width (1–40). With the eraser it changes the eraser size; with the flashlight on, the flashlight radius. The −/+ buttons in the tool panel work the same way.
 
 ### Editing
 
@@ -140,7 +147,7 @@ You can't rebind these.
 
 | Key | Action |
 |---|---|
-| `⇧V` | Next laser color (current color → rainbow → … → terminal → back to the start) |
+| `⇧V` | Next laser color (current color → prism → … → terminal → back to the start) |
 | `⌥V` | Next laser effect (none → stars → snow → sparkles → code → 0·1 → back to the start) |
 | `⌃V` | Toggle neon glow |
 
@@ -171,7 +178,7 @@ Turning on ghost mode by itself doesn't let you draw, because your clicks go to 
 - Hold `fn` (🌐) and drag. The canvas takes input only while you hold it. If you let go of `fn` mid-stroke, the stroke continues until you release the mouse button.
 - Press `⌃⌥D` to enter drawing mode, draw, then press `Esc`. Ghost mode is still on, so your drawings stay.
 
-When you turn on ghost mode, a short version of these instructions appears next to the cursor for 3 seconds.
+When you turn on ghost mode, a short version of these instructions appears next to the cursor for 3 seconds. If you leave drawing mode with ghost mode on, a note explains why your drawings stay and which key clears them. Ghost mode survives a relaunch, so if drawings won't go away, check the menu bar icon for a dot.
 
 ## Cursor halo
 
@@ -191,22 +198,22 @@ Change both times with the sliders under 레이저가 사라지는 시간 (laser
 
 ### Laser styling
 
-<img src="docs/images/laser-styles.png" alt="Six laser styles: rainbow with neon and stars, aurora with sparkles, ocean with snow, flame with neon, terminal with falling 0s and 1s, black and white with code symbols">
+<img src="docs/images/laser-styles.png" alt="Eight laser styles: prism with neon and stars, aurora with neon and sparkles, deep sea with snow, champagne with neon and sparkles, rose gold with stars and sunset with neon on white, terminal with falling 0s and 1s, black and white with code symbols on white">
 
 Pick these under 레이저 꾸미기 (laser styling) in the settings panel. The preview at the top updates right away.
 
-- Color: 지금 색 (current color) draws with the color you picked from the palette. 무지개 (rainbow), 노을 (sunset), 바다 (ocean), 오로라 (aurora), 사탕 (candy), 불꽃 (flame) and 터미널 (terminal) flow along the stroke and cycle back to the first color every 420 pt.
+- Color: 지금 색 (current color) draws with the color you picked from the palette. 프리즘 (prism), 오로라 (aurora), 심해 (deep sea), 노을 (sunset), 불씨 (ember), 샴페인 (champagne), 로즈 골드 (rose gold), 사이버 (cyber), 흑백 (black & white) and 터미널 (terminal) flow along the stroke and cycle back to the first color every 420 pt. The app blends between colors in the OKLab color space, so the midpoint between red and green stays clean instead of turning brown.
 - 흑백 (black & white) alternates between black and white along the stroke. Its edge takes the opposite brightness at each point (dark where the line is white, light where it's black), so the line stays visible on light and dark screens.
 - Transparency: 0–80%. The screen shows through.
-- Neon glow: adds a soft glow around the stroke and a white core. It looks lit up on dark screens.
+- Neon glow: light spreads around the stroke in several layers, with a bright core in the same hue. It reads as a beam of light on dark screens and as a neon tube on white ones.
 - Effects drop decorations from the stroke while you draw:
-  - Stars: stars in the stroke's color pop up and fall.
-  - Snow: white flakes sway from side to side as they drift down.
-  - Sparkles: small four-pointed stars twinkle and vanish.
+  - Stars: thin four-pointed stars twinkle as they drift down.
+  - Snow: soft-edged flakes sway from side to side as they fall. Big flakes fall faster and fainter, small ones slower.
+  - Sparkles: specks of light like gold dust spread out, flicker and go out.
   - Code: developer symbols like `{}` `</>` `=>` `&&` `λ` `0x` scatter and fall.
   - 0·1: columns of 0s and 1s pour down with fading trails, flipping between 0 and 1 as they fall. They pair well with the terminal color.
 
-  Code and 0·1 glyphs get a thin edge in the opposite brightness, so you can read them on a white screen too.
+  Code and 0·1 glyphs sit on a faint glow of the opposite brightness, and stars, snow and sparkles on a faint shade, so they show on a white screen too.
 
 Each stroke keeps the style it started with. If you change the settings, strokes already on screen fade out unchanged.
 
@@ -219,8 +226,8 @@ Laser strokes don't go into undo history. The eraser and the move tool can't gra
 You get 8 color slots, mapped to keys `1`–`8` in order. You can change any slot.
 
 - **Right-click** a color in the tool panel to open that slot in the color panel.
-- The palette button (🎨) in the tool panel or `⌘I` opens the current slot.
-- Settings panel → 펜 (pen) → 색 설정… (color settings…) shows all 8 slots at once.
+- The eyedropper button in the tool panel or `⌘I` opens the current slot.
+- Settings panel → 펜·도형 (pen & shapes) → 색 설정 (color settings) shows all 8 slots at once.
 
 The color panel is the standard macOS one, so its eyedropper can pick any color on screen. Lower the opacity to paint over text like a highlighter. The app saves transparency along with the color.
 
@@ -230,18 +237,18 @@ Click a preset under 팔레트 (palette) in the settings panel to replace all 8 
 
 | Name | Feel |
 |---|---|
-| 기본 (Default) | Bright primaries |
-| 선셋 (Sunset) | Warm evening tones |
+| 스튜디오 (Studio) | The default. Clear on light and dark screens |
+| 에디토리얼 (Editorial) | Muted colors that suit documents and slides |
 | 파스텔 (Pastel) | Light, soft tones that stand out on dark screens |
 | 네온 (Neon) | Loud colors for talks and recordings |
-| 카푸치노 (Cappuccino) | Catppuccin Mocha style |
+| 모카 (Mocha) | Catppuccin Mocha style |
 | 노르딕 (Nordic) | Calm Nord-style colors |
 | 형광펜 (Highlighter) | Six translucent colors plus red and black |
 | 모노 (Mono) | Grayscale with red and blue accents |
 
 ## Changing shortcuts
 
-Click 단축키… (shortcuts…) at the bottom of the settings panel.
+Click 단축키 (shortcuts) at the bottom of the settings panel.
 
 1. Click the button next to the action you want to change. It switches to "키를 누르세요…" (press a key…).
 2. Press the new combination. It takes effect right away.
@@ -257,7 +264,9 @@ The shortcuts window shows your current setup at a glance.
 
 ## Multiple displays
 
-Each display has its own canvas. When you start drawing, the display under the cursor takes keyboard input; click another display to switch. Undo and `⌘⌫` apply only to the current display. Drag the tool panel by an empty spot or the handle at the top, and it remembers where you left it.
+Each display has its own canvas. When you start drawing, the display under the cursor takes keyboard input; click another display to switch. Undo and `⌘⌫` apply only to the current display. Drag the tool panel by an empty spot or the handle at the top, and it remembers where you left it. If a resolution change would push that spot off screen, the panel moves back inside.
+
+When you unplug a display, the app keeps its drawings for as long as it runs and restores them when the same display comes back. Undo history isn't kept. Clearing all screens with `⇧⌘⌫` while the display is out also drops the kept drawings.
 
 ## Development
 
@@ -267,7 +276,9 @@ build.sh                            build (with install, copy to ~/Applications)
 Sources/
   main.swift, AppController.swift   app startup, mode switching, menu bar icon
   SettingsPanel.swift               settings panel (SwiftUI)
-  LaserStyle.swift                  laser gradients, effect particles
+  Onboarding.swift                  first-run guide window
+  SaveFeedback.swift                Finder prompt after saving PNGs
+  LaserStyle.swift                  laser gradients (OKLab), stroke renderer, effect particles
   CanvasView.swift                  drawing, input, undo, export
   Item.swift                        shape of one drawing, rendering, hit testing
   Windows.swift                     full-screen overlay windows, tool panel
