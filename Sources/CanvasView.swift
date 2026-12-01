@@ -388,7 +388,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         let bounds = CGRect(x: xs.min()! - reach, y: ys.min()! - reach,
                             width: xs.max()! - xs.min()! + reach * 2, height: ys.max()! - ys.min()! + reach * 2)
 
-        func pass(widthScale: CGFloat, paint: (Piece) -> NSColor) {
+        func pass(widthScale: CGFloat, extra: CGFloat = 0, paint: (Piece) -> NSColor) {
             ctx.saveGState()
             ctx.beginTransparencyLayer(in: bounds, auxiliaryInfo: nil)
             ctx.setBlendMode(.copy)
@@ -396,7 +396,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             ctx.setLineJoin(.round)
             for piece in pieces {
                 let c = paint(piece).cgColor
-                let w = piece.width * widthScale
+                let w = piece.width * widthScale + extra
                 if let path = piece.path {
                     ctx.addPath(path)
                     ctx.setLineWidth(w)
@@ -416,6 +416,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
         // 네온: 넓고 옅은 번짐 → 본 획 → 가운데 흰 심지.
         if look.glow { pass(widthScale: 2.8) { tinted($0.color, $0.alpha * 0.28) } }
+        // 흑백·검은 선: 본 획 아래에 반대색 테두리를 깐다.
+        if let edge = gradient.edgeColor { pass(widthScale: 1, extra: 3) { tinted(edge, $0.alpha) } }
         pass(widthScale: 1) { tinted($0.color, $0.alpha) }
         if look.glow { pass(widthScale: 0.3) { tinted(.white, $0.alpha * 0.7) } }
 
@@ -438,7 +440,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     private func emitParticles(from a: CGPoint, to b: CGPoint, startLength: CGFloat) {
         let effect = settings.laserEffect
         guard effect != .none else { return }
-        let spacing: CGFloat = effect == .snow ? 14 : effect == .stars ? 12 : 9
+        let spacing = effect.spacing
         let length = hypot(b.x - a.x, b.y - a.y)
         guard length > 0 else { return }
         let now = ProcessInfo.processInfo.systemUptime

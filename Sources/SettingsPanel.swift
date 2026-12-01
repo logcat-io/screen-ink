@@ -236,7 +236,8 @@ struct SettingsView: View {
                             Capsule()
                                 .fill(fill(for: gradient))
                                 .frame(height: 14)
-                                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.15)))
+                                .overlay(Capsule().strokeBorder(gradient.edgeColor.map { Color(nsColor: $0) } ?? Color.primary.opacity(0.15),
+                                                                lineWidth: gradient.edgeColor == nil ? 1 : 3))
                                 .padding(3)
                                 .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
                             Text(gradient.name)
@@ -252,17 +253,18 @@ struct SettingsView: View {
                       format: { "\(Int(($0 * 100).rounded()))%" }) { s.laserOpacity = 1 - ($0 * 20).rounded() / 20 }
             ToggleRow(title: "네온 글로우", symbol: "sun.max", detail: "어두운 화면에서 빛나 보이게",
                       isOn: s.laserGlow) { s.laserGlow.toggle() }
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles").frame(width: 18).foregroundStyle(Color.secondary)
-                Text("효과")
-                Spacer(minLength: 4)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles").frame(width: 18).foregroundStyle(Color.secondary)
+                    Text("효과")
+                    Text("긋는 동안 획에서 떨어진다").font(.caption).foregroundStyle(.secondary)
+                }
                 Picker("", selection: Binding(get: { s.laserEffect }, set: { s.laserEffect = $0 })) {
                     ForEach(LaserEffect.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .controlSize(.small)
-                .frame(width: 190)
             }
         }
     }
@@ -557,6 +559,9 @@ private struct LaserPreview: View {
                                   startPoint: CGPoint(x: inset, y: 0), endPoint: CGPoint(x: size.width - inset, y: 0))
             var layer = context
             layer.opacity = opacity
+            if let edge = gradient.edgeColor {
+                layer.stroke(wave, with: .color(Color(nsColor: edge)), style: StrokeStyle(lineWidth: w + 3, lineCap: .round, lineJoin: .round))
+            }
             if glow {
                 var halo = layer
                 halo.opacity = opacity * 0.28
@@ -584,6 +589,17 @@ private struct LaserPreview: View {
                     layer.fill(dot, with: .color(Color(red: 0.93, green: 0.97, blue: 1)))
                 case .sparkles:
                     layer.fill(star(4, outer: 5 * spot.2, inner: 1.2 * spot.2, at: c, angle: 0), with: .color(tint))
+                case .code:
+                    let glyph = LaserEffect.codeGlyphs[(i * 7) % LaserEffect.codeGlyphs.count]
+                    layer.draw(Text(glyph).font(.system(size: 9 + 2 * spot.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(tint), at: c)
+                case .binary:
+                    for k in 0..<3 {
+                        layer.draw(Text((i + k).isMultiple(of: 2) ? "1" : "0")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundColor(tint.opacity(k == 0 ? 1 : 0.6 - 0.2 * Double(k))),
+                                   at: CGPoint(x: c.x, y: c.y - CGFloat(k) * 9))
+                    }
                 }
             }
         }

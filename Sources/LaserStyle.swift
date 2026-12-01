@@ -5,8 +5,11 @@ struct LaserGradient {
     let id: String
     let name: String
     let hexes: [String]
+    /// 있으면 본 획 둘레에 이 색 테두리를 두른다(흑백 선이 어느 바탕에서나 보이게).
+    var edge: String? = nil
 
     var colors: [NSColor] { hexes.compactMap(NSColor.init(hex:)) }
+    var edgeColor: NSColor? { edge.flatMap(NSColor.init(hex:)) }
     var isSolid: Bool { hexes.isEmpty }
 
     /// 그라데이션 한 바퀴의 길이(pt). 이 거리를 그으면 색이 처음으로 돌아온다.
@@ -21,6 +24,9 @@ struct LaserGradient {
         LaserGradient(id: "aurora", name: "오로라", hexes: ["00F5A0", "00D9F5", "7B61FF", "E056FD"]),
         LaserGradient(id: "candy", name: "사탕", hexes: ["FF9A9E", "FECFEF", "A18CD1", "84FAB0"]),
         LaserGradient(id: "flame", name: "불꽃", hexes: ["FF1E00", "FF7A00", "FFD000", "FF4D00"]),
+        LaserGradient(id: "mono", name: "흑백", hexes: ["FFFFFF"], edge: "111111"),
+        LaserGradient(id: "ink", name: "검은 선", hexes: ["111111"], edge: "FFFFFF"),
+        LaserGradient(id: "terminal", name: "터미널", hexes: ["00FF66", "00C853", "7CFFA4"]),
     ]
 
     static func find(_ id: String) -> LaserGradient { all.first { $0.id == id } ?? solid }
@@ -56,7 +62,7 @@ struct LaserLook {
 
 /// 레이저를 그을 때 획에서 떨어지는 장식.
 enum LaserEffect: String, CaseIterable {
-    case none, stars, snow, sparkles
+    case none, stars, snow, sparkles, code, binary
 
     var title: String {
         switch self {
@@ -64,8 +70,26 @@ enum LaserEffect: String, CaseIterable {
         case .stars: return "별"
         case .snow: return "눈"
         case .sparkles: return "반짝이"
+        case .code: return "코드"
+        case .binary: return "0·1"
         }
     }
+
+    /// 획을 따라 몇 pt마다 하나씩 뿌릴지.
+    var spacing: CGFloat {
+        switch self {
+        case .snow: return 14
+        case .stars: return 12
+        case .sparkles: return 9
+        case .code: return 18
+        case .binary: return 11
+        case .none: return .infinity
+        }
+    }
+
+    /// 코드 효과에 쓰는 개발 기호.
+    static let codeGlyphs = ["{}", "</>", "=>", "()", ";", "&&", "||", "!=", "==", "#", "$", "λ", "[]", "::",
+                             "->", "0x", "fn", "if", "//", "++", "?:", "@", "%", "<>", "*", "~"]
 }
 
 /// 장식 입자 하나. 캔버스 좌표(y가 위로 증가)를 쓴다.
@@ -80,6 +104,8 @@ struct Particle {
     let spin: CGFloat
     let phase: CGFloat
     let effect: LaserEffect
+    /// 코드 효과는 기호 번호, 0·1 효과는 숫자가 바뀌는 순서를 정하는 씨앗.
+    var seed: Int = 0
 
     /// 획 위 한 점에서 효과에 맞게 하나 만든다.
     static func make(_ effect: LaserEffect, at p: CGPoint, color: NSColor, width: CGFloat, now: TimeInterval) -> Particle {
@@ -102,6 +128,18 @@ struct Particle {
                             velocity: CGVector(dx: cos(a) * speed, dy: sin(a) * speed),
                             born: now, life: Double(r(in: 0.45...0.85)), size: r(in: 4...9) + width * 0.2,
                             color: color, angle: r(in: 0...(.pi / 4)), spin: 0, phase: r(in: 0...(2 * .pi)), effect: effect)
+        case .code:
+            return Particle(position: CGPoint(x: p.x + r(in: -8...8), y: p.y + r(in: -4...4)),
+                            velocity: CGVector(dx: r(in: -14...14), dy: r(in: -30 ... -5)),
+                            born: now, life: Double(r(in: 1.3...1.9)), size: [11, 13, 15].randomElement()!,
+                            color: color, angle: 0, spin: 0, phase: 0, effect: effect,
+                            seed: Int.random(in: 0..<LaserEffect.codeGlyphs.count))
+        case .binary:
+            return Particle(position: CGPoint(x: p.x + r(in: -6...6), y: p.y + r(in: -3...3)),
+                            velocity: CGVector(dx: 0, dy: r(in: -120 ... -55)),
+                            born: now, life: Double(r(in: 1.0...1.7)), size: [10, 12, 14].randomElement()!,
+                            color: color, angle: 0, spin: 0, phase: 0, effect: effect,
+                            seed: Int.random(in: 0..<1_000_000))
         case .none:
             return Particle(position: p, velocity: .zero, born: now, life: 0, size: 0, color: color,
                             angle: 0, spin: 0, phase: 0, effect: .none)
@@ -121,7 +159,10 @@ struct Particle {
         case .sparkles:
             velocity.dx *= 1 - 2.5 * dt
             velocity.dy *= 1 - 2.5 * dt
-        case .none:
+        case .code:
+            velocity.dy = max(velocity.dy - 90 * dt, -170)
+            velocity.dx *= 1 - 1.2 * dt
+        case .binary, .none:
             break
         }
         position.x += velocity.dx * dt
@@ -129,7 +170,7 @@ struct Particle {
         angle += spin * dt
     }
 
-    func draw(now: TimeInterval, opacity: CGFloat) {
+    @MainActor func draw(now: TimeInterval, opacity: CGFloat) {
         let age = CGFloat((now - born) / life)
         guard age < 1 else { return }
         // 마지막 40% 동안 흐려진다.
@@ -173,9 +214,32 @@ struct Particle {
             NSColor(white: 1, alpha: 0.85 * fade * opacity).setFill()
             let c = s * 0.25
             NSBezierPath(ovalIn: CGRect(x: position.x - c, y: position.y - c, width: c * 2, height: c * 2)).fill()
+        case .code:
+            let image = GlyphCache.image(LaserEffect.codeGlyphs[seed % LaserEffect.codeGlyphs.count], color: color, size: size)
+            image.draw(at: CGPoint(x: position.x - image.size.width / 2, y: position.y - image.size.height / 2),
+                       from: .zero, operation: .sourceOver, fraction: fade * opacity)
+        case .binary:
+            // 떨어지는 맨 아래 글자와 그 위로 점점 흐려지는 꼬리 셋. 글자마다 0.1초쯤마다 0과 1이 바뀐다.
+            let tick = Int((now - born) * 10)
+            for k in 0..<4 {
+                let bit = Particle.mix(seed &+ k &* 7349 &+ tick &* 31337) & 1
+                let image = GlyphCache.image(bit == 0 ? "0" : "1", color: color, size: size)
+                let alpha = fade * opacity * (1 - 0.25 * CGFloat(k))
+                let y = position.y + CGFloat(k) * size * 1.05
+                image.draw(at: CGPoint(x: position.x - image.size.width / 2, y: y - image.size.height / 2),
+                           from: .zero, operation: .sourceOver, fraction: alpha)
+            }
         case .none:
             break
         }
+    }
+
+    private static func mix(_ value: Int) -> Int {
+        var x = UInt64(bitPattern: Int64(value))
+        x ^= x >> 33
+        x = x &* 0xff51afd7ed558ccd
+        x ^= x >> 33
+        return Int(x & 0xffff)
     }
 
     static func starPath(points: Int, outer: CGFloat, inner: CGFloat, angle: CGFloat, at c: CGPoint) -> NSBezierPath {
@@ -188,5 +252,43 @@ struct Particle {
         }
         path.close()
         return path
+    }
+}
+
+/// 코드·0·1 효과의 글자 그림. 글자마다 CoreText로 매번 그리면 무거워서 색(채널당 16단계)·크기별로 한 번만 그려 둔다.
+/// 바탕이 밝든 어둡든 읽히게 반대 밝기의 얇은 테두리와 번짐을 넣는다.
+@MainActor
+enum GlyphCache {
+    private static var images: [String: NSImage] = [:]
+
+    static func image(_ text: String, color: NSColor, size: CGFloat) -> NSImage {
+        let c = color.usingColorSpace(.sRGB) ?? .white
+        func q(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 15).rounded()) }
+        let (r, g, b) = (q(c.redComponent), q(c.greenComponent), q(c.blueComponent))
+        let key = "\(text)|\(r),\(g),\(b)|\(Int(size))"
+        if let hit = images[key] { return hit }
+        if images.count > 800 { images.removeAll() }
+
+        let fill = NSColor(srgbRed: CGFloat(r) / 15, green: CGFloat(g) / 15, blue: CGFloat(b) / 15, alpha: 1)
+        let light = Item.isLight(fill)
+        let shadow = NSShadow()
+        shadow.shadowColor = light ? NSColor(white: 0, alpha: 0.45) : NSColor(white: 1, alpha: 0.45)
+        shadow.shadowBlurRadius = 1.2
+        shadow.shadowOffset = .zero
+        let text = NSAttributedString(string: text, attributes: [
+            .font: NSFont.monospacedSystemFont(ofSize: size, weight: .bold),
+            .foregroundColor: fill,
+            .strokeColor: light ? NSColor(white: 0, alpha: 0.5) : NSColor(white: 1, alpha: 0.5),
+            .strokeWidth: -3.0,
+            .shadow: shadow,
+        ])
+        let pad: CGFloat = 3
+        let box = text.size()
+        let image = NSImage(size: NSSize(width: ceil(box.width + pad * 2), height: ceil(box.height + pad * 2)), flipped: false) { _ in
+            text.draw(at: CGPoint(x: pad, y: pad))
+            return true
+        }
+        images[key] = image
+        return image
     }
 }
