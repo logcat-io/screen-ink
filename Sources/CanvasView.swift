@@ -846,6 +846,12 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     // MARK: - 테스트용
 
+    /// 시연·README 스크린샷용: 그림을 통째로 바꾼다. 실행 취소 기록은 건드리지 않는다.
+    func replaceItems(_ newItems: [Item]) {
+        items = newItems
+        needsDisplay = true
+    }
+
     func loadDemo() {
         let w = bounds.width, h = bounds.height
         var wave: [CGPoint] = []

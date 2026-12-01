@@ -32,7 +32,8 @@ final class Settings {
     var width: CGFloat { didSet { defaults.set(Double(width), forKey: "width"); notify() } }
     var eraserRadius: CGFloat { didSet { defaults.set(Double(eraserRadius), forKey: "eraserRadius"); notify() } }
     var flashlightRadius: CGFloat { didSet { defaults.set(Double(flashlightRadius), forKey: "flashlightRadius"); notify() } }
-    var halo: Bool { didSet { defaults.set(halo, forKey: "halo"); notify() } }
+    /// 커서 헤일로는 그리기가 꺼져 있어도 보이므로, 앱을 다시 켤 때마다 꺼진 채 시작한다(손전등·화이트보드와 같다).
+    var halo = false { didSet { notify() } }
     var ghost: Bool { didSet { defaults.set(ghost, forKey: "ghost"); notify() } }
     var flashlight = false { didSet { notify() } }
     var whiteboard = false { didSet { notify() } }
@@ -74,7 +75,7 @@ final class Settings {
         width = CGFloat(d.object(forKey: "width") as? Double ?? 4)
         eraserRadius = CGFloat(d.object(forKey: "eraserRadius") as? Double ?? 16)
         flashlightRadius = CGFloat(d.object(forKey: "flashlightRadius") as? Double ?? 120)
-        halo = d.bool(forKey: "halo")
+        d.removeObject(forKey: "halo")  // 0.9.0까지 저장하던 값. 남아 있으면 지운다.
         ghost = d.bool(forKey: "ghost")
         let delay = d.object(forKey: "fadeDelay") as? Double ?? Settings.defaultFadeDelay
         fadeDelay = min(max(delay, Settings.fadeDelayRange.lowerBound), Settings.fadeDelayRange.upperBound)
