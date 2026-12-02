@@ -132,7 +132,7 @@ final class SettingsPanel: NSPanel {
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = 2
         formatter.minimumIntegerDigits = 1
-        return (formatter.string(from: NSNumber(value: value)) ?? "\(value)") + "초"
+        return (formatter.string(from: NSNumber(value: value)) ?? "\(value)") + L("초", "s")
     }
 }
 
@@ -171,7 +171,6 @@ struct SettingsView: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 12) {
                     laserLookCard
-                    laserCard
                 }
                 .frame(width: 290)
                 VStack(spacing: 12) {
@@ -209,13 +208,13 @@ struct SettingsView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help("처음 쓰는 법 다시 보기")
+            .help(L("처음 쓰는 법 다시 보기", "Show the quick tour again"))
             Button {
                 model.controller?.toggleDrawing()
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: model.drawing ? "stop.fill" : "pencil.tip")
-                    Text(model.drawing ? "그리기 끝내기" : "그리기 시작")
+                    Text(model.drawing ? L("그리기 끝내기", "Stop drawing") : L("그리기 시작", "Start drawing"))
                     if let key = model.shortcut(.toggleDrawing) {
                         Text(key).font(.caption).opacity(0.75)
                     }
@@ -227,28 +226,29 @@ struct SettingsView: View {
     }
 
     private var status: String {
-        if model.drawing { return "그리는 중" }
-        return s.ghost ? "고스트 모드 · fn이나 ⌃ 누르고 그리기" : "쉬는 중"
+        if model.drawing { return L("그리는 중", "Drawing") }
+        return s.ghost ? L("그림 고정 · ⌃ 누르고 그리기", "Pinned · hold ⌃ to draw") : L("쉬는 중", "Idle")
     }
 
     /// 화면 토글 네 개. 아이콘·이름·단축키를 세로로 쌓은 타일이라 이름이 길어도 줄이 바뀌지 않는다.
     private var screenChips: some View {
         HStack(spacing: 8) {
-            ModeTile(title: "고스트 모드", symbol: "eye.slash", shortcut: model.shortcut(.toggleGhost), isOn: s.ghost,
-                     help: "그리기를 끝내도 그림을 화면에 남긴다. 클릭은 아래 앱으로 통과하고, fn이나 ⌃(Control)를 누른 동안만 그린다") {
+            ModeTile(title: L("그림 고정", "Pin"), symbol: s.ghost ? "pin.fill" : "pin", shortcut: model.shortcut(.toggleGhost), isOn: s.ghost,
+                     help: L("그리기를 끝내도 그림을 화면에 남긴다. 클릭은 아래 앱으로 가고, ⌃(Control)를 누른 동안만 그린다",
+                             "Keep drawings on screen after you stop drawing. Clicks go to the app below; hold ⌃ (Control) to draw")) {
                 model.controller?.toggleGhost()
             }
-            ModeTile(title: "화이트보드", symbol: "rectangle.inset.filled", shortcut: model.shortcut(.whiteboard), isOn: s.whiteboard,
-                     help: "흰 바탕을 깔고 그 위에 그린다") { s.whiteboard.toggle() }
-            ModeTile(title: "손전등", symbol: "flashlight.on.fill", shortcut: model.shortcut(.flashlight), isOn: s.flashlight,
-                     help: "커서 주변만 밝게. Shift만 톡 눌러도 켜고 끈다") { s.flashlight.toggle() }
-            ModeTile(title: "커서 헤일로", symbol: "circle.dashed", shortcut: model.shortcut(.haloAnywhere), isOn: s.halo,
-                     help: "커서 둘레에 노란 원을 띄운다. 그리기가 꺼져 있어도 보인다") { s.halo.toggle() }
+            ModeTile(title: L("화이트보드", "Whiteboard"), symbol: "rectangle.inset.filled", shortcut: model.shortcut(.whiteboard), isOn: s.whiteboard,
+                     help: L("흰 바탕을 깔고 그 위에 그린다", "Draw on a white sheet")) { s.whiteboard.toggle() }
+            ModeTile(title: L("스포트라이트", "Spotlight"), symbol: "flashlight.on.fill", shortcut: model.shortcut(.flashlight), isOn: s.flashlight,
+                     help: L("그리는 동안 커서 주변만 밝게 비춘다", "Dim everything but the area around the cursor while drawing")) { s.flashlight.toggle() }
+            ModeTile(title: L("커서 링", "Cursor ring"), symbol: "circle.circle", shortcut: model.shortcut(.haloAnywhere), isOn: s.halo,
+                     help: L("커서 둘레에 링을 띄운다. 그리기가 꺼져 있어도 보인다", "Show a ring around the cursor, even when not drawing")) { s.halo.toggle() }
         }
     }
 
     private var laserLookCard: some View {
-        Card("레이저 꾸미기", symbol: "wand.and.stars") {
+        Card(L("레이저 꾸미기", "Laser style"), symbol: "wand.and.stars", stretch: true) {
             LaserPreview(gradient: LaserGradient.find(s.laserGradient), solid: s.color, width: s.width(for: .laser),
                          opacity: s.laserOpacity, glow: s.laserGlow, effect: s.laserEffect)
                 .frame(height: 44)
@@ -274,15 +274,13 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
-            SliderRow(title: "투명도", value: 1 - s.laserOpacity, range: 0...0.8,
-                      format: { "\(Int(($0 * 100).rounded()))%" }) { s.laserOpacity = 1 - ($0 * 20).rounded() / 20 }
-            ToggleRow(title: "네온 글로우", symbol: "sun.max", detail: "어두운 화면에서 빛나 보이게",
+            ToggleRow(title: L("네온 글로우", "Neon glow"), symbol: "sun.max", detail: L("어두운 화면에서 빛나 보이게", "Glows on dark screens"),
                       isOn: s.laserGlow) { s.laserGlow.toggle() }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles").frame(width: 18).foregroundStyle(Color.secondary)
-                    Text("효과")
-                    Text("긋는 동안 획에서 떨어진다").font(.caption).foregroundStyle(.secondary)
+                    Text(L("효과", "Effect"))
+                    Text(L("긋는 동안 획에서 떨어진다", "Falls from the stroke as you draw")).font(.caption).foregroundStyle(.secondary)
                 }
                 Picker("", selection: Binding(get: { s.laserEffect }, set: { s.laserEffect = $0 })) {
                     ForEach(LaserEffect.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -291,6 +289,8 @@ struct SettingsView: View {
                 .labelsHidden()
                 .controlSize(.small)
             }
+            Divider()
+            laserDetailRows
         }
     }
 
@@ -310,15 +310,17 @@ struct SettingsView: View {
                                             startPoint: .leading, endPoint: .trailing))
     }
 
-    private var laserCard: some View {
-        Card("레이저가 사라지는 시간", symbol: "timer", stretch: true) {
-            SliderRow(title: "흐려지기 전 대기", value: s.fadeDelay, range: Settings.fadeDelayRange,
+    private var laserDetailRows: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SliderRow(title: L("투명도", "Transparency"), value: 1 - s.laserOpacity, range: 0...0.8,
+                      format: { "\(Int(($0 * 100).rounded()))%" }) { s.laserOpacity = 1 - ($0 * 20).rounded() / 20 }
+            SliderRow(title: L("흐려지기 전 대기", "Delay before fading"), value: s.fadeDelay, range: Settings.fadeDelayRange,
                       format: SettingsPanel.seconds) { s.fadeDelay = ($0 / 0.05).rounded() * 0.05 }
-            SliderRow(title: "흐려지는 시간", value: s.fadeDuration, range: Settings.fadeDurationRange,
+            SliderRow(title: L("흐려지는 시간", "Fade duration"), value: s.fadeDuration, range: Settings.fadeDurationRange,
                       format: SettingsPanel.seconds) { s.fadeDuration = ($0 / 0.05).rounded() * 0.05 }
             HStack {
                 Spacer()
-                Button("기본값 (\(SettingsPanel.seconds(Settings.defaultFadeDelay)) · \(SettingsPanel.seconds(Settings.defaultFadeDuration)))") {
+                Button(L("기본값", "Default") + " (\(SettingsPanel.seconds(Settings.defaultFadeDelay)) · \(SettingsPanel.seconds(Settings.defaultFadeDuration)))") {
                     model.controller?.resetFadeTiming()
                 }
                 .buttonStyle(.link)
@@ -328,16 +330,17 @@ struct SettingsView: View {
     }
 
     private var penCard: some View {
-        Card("펜·도형", symbol: "pencil.tip") {
+        Card(L("펜·도형", "Pen & shapes"), symbol: "pencil.tip") {
             VStack(spacing: 6) {
                 ForEach(WidthGroup.allCases, id: \.self) { group in
                     WidthRow(group: group, value: s.width(for: group), color: s.color,
                              active: s.tool.widthGroup == group) { s.setWidth($0, for: group) }
                 }
             }
-            .help("도구마다 굵기를 따로 기억한다. 그리는 중엔 − / + 키나 ⌥+스크롤로 지금 도구의 굵기만 바뀐다. 그냥 스크롤은 아래 앱으로 간다")
+            .help(L("도구마다 굵기를 따로 기억한다. 그리는 중엔 − / + 키나 ⌥+스크롤로 지금 도구의 굵기만 바뀐다. 그냥 스크롤은 아래 앱으로 간다",
+                    "Each tool keeps its own size. While drawing, − / + or ⌥+scroll changes only the current tool. Plain scrolling goes to the app below"))
             HStack(spacing: 8) {
-                Text("도형 채우기")
+                Text(L("도형 채우기", "Shape fill"))
                 Spacer(minLength: 4)
                 Picker("", selection: Binding(get: { s.shapeFill }, set: { s.shapeFill = $0 })) {
                     ForEach(ShapeFill.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -347,7 +350,8 @@ struct SettingsView: View {
                 .controlSize(.small)
                 .frame(width: 168)
             }
-            .help("사각형·원 속을 채운다. 그리는 중엔 \(model.shortcut(.shapeFill) ?? "단축키")로 바꾼다")
+            .help(L("사각형·원 속을 채운다. 그리는 중엔 \(model.shortcut(.shapeFill) ?? "단축키")로 바꾼다",
+                    "Fills rectangles and circles. While drawing, press \(model.shortcut(.shapeFill) ?? "its shortcut") to switch"))
             Divider()
             HStack(spacing: 0) {
                 ForEach(0..<Settings.slotCount, id: \.self) { index in
@@ -364,7 +368,7 @@ struct SettingsView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("색 \(index + 1) · 숫자 키 \(index + 1)")
+                    .help(L("색 \(index + 1) · 숫자 키 \(index + 1)", "Color \(index + 1) · key \(index + 1)"))
                     if index < Settings.slotCount - 1 { Spacer(minLength: 0) }
                 }
             }
@@ -372,17 +376,17 @@ struct SettingsView: View {
                 Button {
                     ColorEditor.shared.edit(slot: s.colorIndex)
                 } label: {
-                    Label("색 \(s.colorIndex + 1) 바꾸기", systemImage: "eyedropper")
+                    Label(L("색 \(s.colorIndex + 1) 바꾸기", "Edit color \(s.colorIndex + 1)"), systemImage: "eyedropper")
                 }
                 Spacer(minLength: 8)
-                Button { model.controller?.openColors() } label: { Label("색 설정", systemImage: "slider.horizontal.3") }
+                Button { model.controller?.openColors() } label: { Label(L("색 설정", "Colors…"), systemImage: "slider.horizontal.3") }
             }
             .buttonStyle(PanelButtonStyle())
         }
     }
 
     private var paletteCard: some View {
-        Card("팔레트", symbol: "swatchpalette", stretch: true) {
+        Card(L("팔레트", "Palettes"), symbol: "swatchpalette", stretch: true) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(PalettePreset.all.indices, id: \.self) { index in
                     let preset = PalettePreset.all[index]
@@ -414,18 +418,18 @@ struct SettingsView: View {
         VStack(spacing: 12) {
             Divider()
             HStack(spacing: 8) {
-                Button { model.controller?.clearAllScreens() } label: { Label("모두 지우기", systemImage: "trash") }
-                Button { model.controller?.saveAllScreens() } label: { Label("PNG로 저장", systemImage: "square.and.arrow.down") }
-                Button { model.controller?.openShortcuts() } label: { Label("단축키", systemImage: "keyboard") }
+                Button { model.controller?.clearAllScreens() } label: { Label(L("모두 지우기", "Clear all"), systemImage: "trash") }
+                Button { model.controller?.saveAllScreens() } label: { Label(L("PNG로 저장", "Save PNG"), systemImage: "square.and.arrow.down") }
+                Button { model.controller?.openShortcuts() } label: { Label(L("단축키", "Shortcuts"), systemImage: "keyboard") }
                 Spacer(minLength: 8)
-                Toggle("로그인 시 실행", isOn: Binding(get: { model.loginEnabled }, set: { _ in
+                Toggle(L("로그인 시 실행", "Open at login"), isOn: Binding(get: { model.loginEnabled }, set: { _ in
                     model.controller?.toggleLoginItem()
                     model.refresh()
                 }))
                 .toggleStyle(.checkbox)
                 .font(.system(size: 12))
                 .fixedSize()
-                Button { model.controller?.quit() } label: { Label("종료", systemImage: "power") }
+                Button { model.controller?.quit() } label: { Label(L("종료", "Quit"), systemImage: "power") }
             }
             .buttonStyle(PanelButtonStyle())
         }
@@ -586,7 +590,7 @@ private struct WidthRow: View {
                 .frame(width: 16)
             Text(group.title)
                 .font(.system(size: 12, weight: active ? .semibold : .regular))
-                .frame(width: 40, alignment: .leading)
+                .frame(width: L10n.isKorean ? 56 : 76, alignment: .leading)
             Slider(value: Binding(get: { Double(value) }, set: { onChange(CGFloat($0.rounded())) }),
                    in: Double(group.range.lowerBound)...Double(group.range.upperBound))
                 .controlSize(.mini)
@@ -600,7 +604,7 @@ private struct WidthRow: View {
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
             .fill(active ? Color.accentColor.opacity(0.12) : Color.clear))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(group.title) 굵기")
+        .accessibilityLabel(group.title + L(" 굵기", " size"))
         .accessibilityValue(label)
     }
 
@@ -630,7 +634,7 @@ private struct ModeTile: View {
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(shortcut ?? "단축키 없음")
+                Text(shortcut ?? L("단축키 없음", "No shortcut"))
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .lineLimit(1)
                     .opacity(isOn ? 0.85 : 0.5)
@@ -647,7 +651,7 @@ private struct ModeTile: View {
         .buttonStyle(.plain)
         .help(help)
         .accessibilityLabel(title)
-        .accessibilityValue(isOn ? "켬" : "끔")
+        .accessibilityValue(isOn ? L("켬", "On") : L("끔", "Off"))
     }
 }
 

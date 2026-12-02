@@ -1,9 +1,12 @@
 #!/bin/zsh
 # ScreenInk.app을 빌드한다. `./build.sh install`이면 ~/Applications에 복사까지 한다.
+# `./build.sh sandbox`는 App Store처럼 샌드박스를 켠 확인용 앱(build/ScreenInk-sandbox.app)을 만든다.
+# 확인용은 번들 ID 끝에 .sandbox를 붙여서, 설치된 앱의 설정·컨테이너와 섞이지 않는다.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 APP=build/ScreenInk.app
+[[ "${1:-}" == "sandbox" ]] && APP=build/ScreenInk-sandbox.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -16,7 +19,13 @@ swiftc -O -swift-version 5 \
 
 cp Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --sign - "$APP"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
+if [[ "${1:-}" == "sandbox" ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier io.logcat.screenink.sandbox" "$APP/Contents/Info.plist"
+  codesign --force --sign - --entitlements ScreenInk.entitlements "$APP"
+else
+  codesign --force --sign - "$APP"
+fi
 echo "built $APP"
 
 if [[ "${1:-}" == "install" ]]; then

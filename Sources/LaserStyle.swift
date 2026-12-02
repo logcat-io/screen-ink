@@ -47,20 +47,20 @@ struct LaserGradient {
     /// 그라데이션 한 바퀴의 길이(pt). 이 거리를 그으면 색이 처음으로 돌아온다.
     static let period: CGFloat = 420
 
-    static let solid = LaserGradient(id: "solid", name: "지금 색", hexes: [])
+    static let solid = LaserGradient(id: "solid", name: L("지금 색", "Current"), hexes: [])
     /// 색마다 밝기·채도를 맞춰 골랐다. id는 저장값이라 이름이 바뀌어도 그대로 둔다.
     static let all: [LaserGradient] = [
         solid,
-        LaserGradient(id: "rainbow", name: "프리즘", hexes: ["FF6B6B", "FFA94D", "FFD43B", "69DB7C", "4DABF7", "9775FA", "F783AC"]),
-        LaserGradient(id: "aurora", name: "오로라", hexes: ["3DF5C8", "38BDF8", "818CF8", "C084FC"]),
-        LaserGradient(id: "ocean", name: "심해", hexes: ["7DF9FF", "3B9EFF", "4F46E5", "2DD4BF"]),
-        LaserGradient(id: "sunset", name: "노을", hexes: ["FF9A6B", "FF5E8A", "C86BFA", "FFB86B"]),
-        LaserGradient(id: "flame", name: "불씨", hexes: ["FF5A36", "FF8F3D", "FFC857", "FF6F3D"]),
-        LaserGradient(id: "champagne", name: "샴페인", hexes: ["FFF3D1", "F2C46D", "C99235", "FFE2A0"]),
-        LaserGradient(id: "candy", name: "로즈 골드", hexes: ["FFC9BA", "EE9A86", "C9677A", "F6B4A4"]),
-        LaserGradient(id: "cyber", name: "사이버", hexes: ["FF3CAC", "8B5CF6", "2B86FF", "2EF2FF"]),
-        LaserGradient(id: "mono", name: "흑백", hexes: ["F5F5F7", "1D1D1F"], invertedEdge: true),
-        LaserGradient(id: "terminal", name: "터미널", hexes: ["5CFF7A", "00C46A", "B4FFD0"]),
+        LaserGradient(id: "rainbow", name: L("프리즘", "Prism"), hexes: ["FF6B6B", "FFA94D", "FFD43B", "69DB7C", "4DABF7", "9775FA", "F783AC"]),
+        LaserGradient(id: "aurora", name: L("오로라", "Aurora"), hexes: ["3DF5C8", "38BDF8", "818CF8", "C084FC"]),
+        LaserGradient(id: "ocean", name: L("심해", "Deep sea"), hexes: ["7DF9FF", "3B9EFF", "4F46E5", "2DD4BF"]),
+        LaserGradient(id: "sunset", name: L("노을", "Sunset"), hexes: ["FF9A6B", "FF5E8A", "C86BFA", "FFB86B"]),
+        LaserGradient(id: "flame", name: L("불씨", "Ember"), hexes: ["FF5A36", "FF8F3D", "FFC857", "FF6F3D"]),
+        LaserGradient(id: "champagne", name: L("샴페인", "Champagne"), hexes: ["FFF3D1", "F2C46D", "C99235", "FFE2A0"]),
+        LaserGradient(id: "candy", name: L("로즈 골드", "Rose gold"), hexes: ["FFC9BA", "EE9A86", "C9677A", "F6B4A4"]),
+        LaserGradient(id: "cyber", name: L("사이버", "Cyber"), hexes: ["FF3CAC", "8B5CF6", "2B86FF", "2EF2FF"]),
+        LaserGradient(id: "mono", name: L("흑백", "Mono"), hexes: ["F5F5F7", "1D1D1F"], invertedEdge: true),
+        LaserGradient(id: "terminal", name: L("터미널", "Terminal"), hexes: ["5CFF7A", "00C46A", "B4FFD0"]),
     ]
 
     static func find(_ id: String) -> LaserGradient {
@@ -137,11 +137,11 @@ enum LaserEffect: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .none: return "없음"
-        case .stars: return "별"
-        case .snow: return "눈"
-        case .sparkles: return "반짝이"
-        case .code: return "코드"
+        case .none: return L("없음", "None")
+        case .stars: return L("별", "Stars")
+        case .snow: return L("눈", "Snow")
+        case .sparkles: return L("반짝이", "Glitter")
+        case .code: return L("코드", "Code")
         case .binary: return "0·1"
         }
     }

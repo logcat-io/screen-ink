@@ -58,7 +58,7 @@ func render(_ pixels: Int) -> NSBitmapImageRep {
         frame.stroke()
     }
 
-    // 붓 획 마크.
+    // 화살표 획 마크.
     let markBox = body.insetBy(dx: body.width * 0.02, dy: body.height * 0.02)
     NSGraphicsContext.saveGraphicsState()
     if !small {

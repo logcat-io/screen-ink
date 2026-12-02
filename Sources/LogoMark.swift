@@ -1,6 +1,6 @@
 import AppKit
 
-/// 로고 마크: 화면 위에 휙 그은 붓 획 끝에 화살촉이 달린 모양.
+/// 로고 마크: 화면 위에 휙 그은 획 끝에 화살촉이 달린 모양.
 /// 앱 아이콘(tools/icon)과 메뉴 막대 아이콘이 같은 정의를 쓴다. 좌표는 rect 안의 0...1 비율이다.
 enum LogoMark {
     static let lineWidthRatio: CGFloat = 0.095
@@ -73,7 +73,7 @@ enum LogoMark {
                 // 마크가 단위 사각형의 가운데 2/3쯤만 쓰므로, 18pt 칸을 채우도록 넓은 상자에 그린다.
                 draw(in: CGRect(x: -3, y: -3.5, width: 24, height: 24), color: .black)
                 if ghost {
-                    // 고스트 모드: 그림이 화면에 남아 있다는 표시로 오른쪽 아래 점.
+                    // 그림 고정: 그림이 화면에 남아 있다는 표시로 오른쪽 아래 점.
                     NSBezierPath(ovalIn: CGRect(x: bounds.maxX - 5, y: bounds.minY, width: 5, height: 5)).fill()
                 }
             }

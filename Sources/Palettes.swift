@@ -28,21 +28,21 @@ struct PalettePreset {
 
     /// 칸 순서는 모두 빨강·주황·노랑·초록·파랑·보라·밝은색·어두운색(형광펜·모노만 예외)이라 숫자 키가 팔레트를 바꿔도 같은 느낌이다.
     static let all: [PalettePreset] = [
-        PalettePreset(name: "스튜디오", note: "기본. 밝은 화면·어두운 화면 어디서나 또렷한 색",
+        PalettePreset(name: L("스튜디오", "Studio"), note: L("기본. 밝은 화면·어두운 화면 어디서나 또렷한 색", "Default. Clear on light and dark screens"),
                       hexes: ["FF4D4F", "FF9F1A", "FFD43B", "2FCF6F", "2F8CFF", "8B5CF6", "FFFFFF", "1C1C1E"]),
-        PalettePreset(name: "에디토리얼", note: "채도를 눌러 문서·슬라이드에 어울리는 차분한 색",
+        PalettePreset(name: L("에디토리얼", "Editorial"), note: L("채도를 눌러 문서·슬라이드에 어울리는 차분한 색", "Muted colors that suit documents and slides"),
                       hexes: ["D9483B", "E8912D", "E9C46A", "2A9D72", "2E6FBA", "6D5BA8", "F5F1E8", "22223B"]),
-        PalettePreset(name: "파스텔", note: "부드럽고 밝은 톤, 어두운 화면용",
+        PalettePreset(name: L("파스텔", "Pastel"), note: L("부드럽고 밝은 톤, 어두운 화면용", "Soft, light tones for dark screens"),
                       hexes: ["FF8FA3", "FFB38A", "FFE38A", "9DE3B0", "8EC5FF", "C3A6FF", "FFFFFF", "3A3A48"]),
-        PalettePreset(name: "네온", note: "발표·녹화에서 눈에 띄게",
+        PalettePreset(name: L("네온", "Neon"), note: L("발표·녹화에서 눈에 띄게", "Stands out in talks and recordings"),
                       hexes: ["FF2D75", "FF9F1C", "E8FF3A", "2BFF88", "19E3FF", "B04BFF", "FFFFFF", "0A0A0F"]),
-        PalettePreset(name: "모카", note: "Catppuccin Mocha 계열",
+        PalettePreset(name: L("모카", "Mocha"), note: L("Catppuccin Mocha 계열", "Catppuccin Mocha tones"),
                       hexes: ["F38BA8", "FAB387", "F9E2AF", "A6E3A1", "89B4FA", "CBA6F7", "CDD6F4", "1E1E2E"]),
-        PalettePreset(name: "노르딕", note: "Nord 계열의 차분한 색",
+        PalettePreset(name: L("노르딕", "Nordic"), note: L("Nord 계열의 차분한 색", "Calm Nord tones"),
                       hexes: ["BF616A", "D08770", "EBCB8B", "A3BE8C", "88C0D0", "B48EAD", "ECEFF4", "2E3440"]),
-        PalettePreset(name: "형광펜", note: "반투명이라 글자 위에 덧칠하기 좋음",
+        PalettePreset(name: L("형광펜", "Highlighter"), note: L("반투명이라 글자 위에 덧칠하기 좋음", "Translucent, made for marking text"),
                       hexes: ["FFE45C80", "9BF06A80", "FF8AC880", "6CD4FF80", "FFB35C80", "C4A5FF80", "E5484D", "1F1F24"]),
-        PalettePreset(name: "모노", note: "흑백에 빨강·파랑 포인트",
+        PalettePreset(name: L("모노", "Mono"), note: L("흑백에 빨강·파랑 포인트", "Black and white with red and blue accents"),
                       hexes: ["FF3B30", "FFFFFF", "D1D1D6", "8E8E93", "48484A", "1C1C1E", "000000", "0A84FF"]),
     ]
 

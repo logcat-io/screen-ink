@@ -74,18 +74,22 @@ struct KeyCombo: Codable, Hashable {
 
 enum ShortcutAction: String, CaseIterable {
     case toggleDrawing, toggleGhost, haloAnywhere
-    case pen, highlighter, laser, line, arrow, rect, roundRect, circle, ellipse, shapeFill, text, eraser, hand, flashlight, halo
+    case pen, highlighter, laser, line, arrow, rect, roundRect, circle, ellipse, shapeFill, text, number, eraser, hand, flashlight, halo
     case laserColor, laserEffect, laserGlow
     case color1, color2, color3, color4, color5, color6, color7, color8
     case pickColor, widthDown, widthUp, whiteboard, undo, redo, clear, clearAll, copy, save, settings, exit
 
-    static let sections: [(title: String, actions: [ShortcutAction])] = [
-        ("어디서나", [.toggleDrawing, .toggleGhost, .haloAnywhere]),
-        ("도구", [.pen, .highlighter, .laser, .line, .arrow, .rect, .roundRect, .circle, .ellipse, .shapeFill, .text, .eraser, .hand, .flashlight, .halo]),
-        ("레이저 꾸미기", [.laserColor, .laserEffect, .laserGlow]),
-        ("색", [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
-        ("편집", [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .clearAll, .copy, .save, .settings, .exit]),
-    ]
+    /// 저장 키(rawValue)는 예전 이름을 그대로 쓴다. toggleGhost = 그림 고정, flashlight = 스포트라이트, halo = 커서 링.
+    static var sections: [(title: String, actions: [ShortcutAction])] {
+        [
+            (L("어디서나", "Anywhere"), [.toggleDrawing, .toggleGhost, .haloAnywhere]),
+            (L("도구", "Tools"), [.pen, .highlighter, .laser, .line, .arrow, .rect, .roundRect, .circle, .ellipse, .shapeFill,
+                                  .text, .number, .eraser, .hand, .flashlight, .halo]),
+            (L("레이저 꾸미기", "Laser style"), [.laserColor, .laserEffect, .laserGlow]),
+            (L("색", "Colors"), [.color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8]),
+            (L("편집", "Edit"), [.pickColor, .widthDown, .widthUp, .whiteboard, .undo, .redo, .clear, .clearAll, .copy, .save, .settings, .exit]),
+        ]
+    }
 
     /// 그리기 모드 밖에서도 동작하는 시스템 전역 단축키인가.
     var isGlobal: Bool { self == .toggleDrawing || self == .toggleGhost || self == .haloAnywhere }
@@ -99,54 +103,49 @@ enum ShortcutAction: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .toggleDrawing: return "그리기 켜기/끄기"
-        case .toggleGhost: return "고스트 모드"
-        case .haloAnywhere: return "커서 헤일로 (그리기 꺼져 있어도)"
-        case .pen: return "펜"
-        case .highlighter: return "형광펜 (Shift: 곧은 줄)"
-        case .laser: return "레이저 (스르륵 사라지는 펜)"
-        case .line: return "선"
-        case .arrow: return "화살표"
-        case .rect: return "사각형 (Shift: 정사각형)"
-        case .roundRect: return "둥근 사각형"
-        case .circle: return "원"
-        case .ellipse: return "타원 (Shift: 원)"
-        case .shapeFill: return "도형 채우기 바꾸기 (윤곽선 → 반투명 → 채움)"
-        case .text: return "텍스트"
-        case .eraser: return "지우개"
-        case .hand: return "이동"
-        case .flashlight: return "손전등"
-        case .halo: return "커서 헤일로"
-        case .laserColor: return "레이저 색 다음으로"
-        case .laserEffect: return "레이저 효과 다음으로"
-        case .laserGlow: return "레이저 네온 글로우"
-        case .color1: return "색 1"
-        case .color2: return "색 2"
-        case .color3: return "색 3"
-        case .color4: return "색 4"
-        case .color5: return "색 5"
-        case .color6: return "색 6"
-        case .color7: return "색 7"
-        case .color8: return "색 8"
-        case .pickColor: return "지금 색 바꾸기(색상 패널)"
-        case .widthDown: return "굵기 줄이기"
-        case .widthUp: return "굵기 늘리기"
-        case .whiteboard: return "화이트보드"
-        case .undo: return "실행 취소"
-        case .redo: return "다시 실행"
-        case .clear: return "이 화면 지우기"
-        case .clearAll: return "모든 화면 지우기"
-        case .settings: return "설정 패널 열기"
-        case .copy: return "그림을 클립보드로 복사"
-        case .save: return "그림을 PNG로 저장"
-        case .exit: return "그리기 끝내기"
+        case .toggleDrawing: return L("그리기 켜기/끄기", "Start/stop drawing")
+        case .toggleGhost: return L("그림 고정 (나가도 그림 남기기)", "Pin drawings (keep them after drawing)")
+        case .haloAnywhere: return L("커서 링 (그리기 꺼져 있어도)", "Cursor ring (even when not drawing)")
+        case .pen: return L("펜", "Pen")
+        case .highlighter: return L("형광펜 (Shift: 곧은 줄)", "Highlighter (Shift: straight)")
+        case .laser: return L("레이저 (스르륵 사라지는 펜)", "Laser (ink that fades away)")
+        case .line: return L("선", "Line")
+        case .arrow: return L("화살표", "Arrow")
+        case .rect: return L("사각형 (Shift: 정사각형)", "Rectangle (Shift: square)")
+        case .roundRect: return L("둥근 사각형", "Rounded rectangle")
+        case .circle: return L("원", "Circle")
+        case .ellipse: return L("타원 (Shift: 원)", "Ellipse (Shift: circle)")
+        case .shapeFill: return L("도형 채우기 바꾸기 (윤곽선 → 반투명 → 채움)", "Shape fill (outline → tinted → solid)")
+        case .text: return L("텍스트", "Text")
+        case .number: return L("번호 (누를 때마다 다음 숫자)", "Numbers (each click adds the next)")
+        case .eraser: return L("지우개", "Eraser")
+        case .hand: return L("이동", "Move")
+        case .flashlight: return L("스포트라이트", "Spotlight")
+        case .halo: return L("커서 링", "Cursor ring")
+        case .laserColor: return L("레이저 색 다음으로", "Next laser color")
+        case .laserEffect: return L("레이저 효과 다음으로", "Next laser effect")
+        case .laserGlow: return L("레이저 네온 글로우", "Laser neon glow")
+        case .color1, .color2, .color3, .color4, .color5, .color6, .color7, .color8:
+            return L("색 \((colorIndex ?? 0) + 1)", "Color \((colorIndex ?? 0) + 1)")
+        case .pickColor: return L("지금 색 바꾸기(색상 패널)", "Edit current color")
+        case .widthDown: return L("굵기 줄이기", "Thinner")
+        case .widthUp: return L("굵기 늘리기", "Thicker")
+        case .whiteboard: return L("화이트보드", "Whiteboard")
+        case .undo: return L("실행 취소", "Undo")
+        case .redo: return L("다시 실행", "Redo")
+        case .clear: return L("이 화면 지우기", "Clear this screen")
+        case .clearAll: return L("모든 화면 지우기", "Clear all screens")
+        case .settings: return L("설정 패널 열기", "Open settings")
+        case .copy: return L("그림을 클립보드로 복사", "Copy drawing to clipboard")
+        case .save: return L("그림을 PNG로 저장", "Save drawing as PNG")
+        case .exit: return L("그리기 끝내기", "Stop drawing")
         }
     }
 
     var defaultCombo: KeyCombo? {
         switch self {
         case .toggleDrawing: return KeyCombo(kVK_ANSI_D, [.control, .option])
-        case .toggleGhost: return KeyCombo(kVK_ANSI_G, [.control, .option])
+        case .toggleGhost: return KeyCombo(kVK_ANSI_P, [.control, .option])
         case .haloAnywhere: return KeyCombo(kVK_ANSI_H, [.control, .option])
         case .pen: return KeyCombo(kVK_ANSI_P)
         case .highlighter: return KeyCombo(kVK_ANSI_M)
@@ -159,6 +158,7 @@ enum ShortcutAction: String, CaseIterable {
         case .ellipse: return KeyCombo(kVK_ANSI_O, .shift)
         case .shapeFill: return KeyCombo(kVK_ANSI_F, .shift)
         case .text: return KeyCombo(kVK_ANSI_T)
+        case .number: return KeyCombo(kVK_ANSI_N)
         case .eraser: return KeyCombo(kVK_ANSI_E)
         case .hand: return KeyCombo(kVK_ANSI_H)
         case .flashlight: return KeyCombo(kVK_ANSI_F)
@@ -177,7 +177,7 @@ enum ShortcutAction: String, CaseIterable {
         case .pickColor: return KeyCombo(kVK_ANSI_I, .command)
         case .widthDown: return KeyCombo(kVK_ANSI_LeftBracket)
         case .widthUp: return KeyCombo(kVK_ANSI_RightBracket)
-        case .whiteboard: return KeyCombo(kVK_ANSI_W, .command)
+        case .whiteboard: return KeyCombo(kVK_ANSI_W)
         case .undo: return KeyCombo(kVK_ANSI_Z, .command)
         case .redo: return KeyCombo(kVK_ANSI_Z, [.command, .shift])
         case .clear: return KeyCombo(kVK_Delete, .command)
@@ -222,7 +222,7 @@ final class Shortcuts {
     }
 
     func display(for action: ShortcutAction) -> String {
-        combo(for: action)?.display ?? "없음"
+        combo(for: action)?.display ?? L("없음", "None")
     }
 
     func isCustomized(_ action: ShortcutAction) -> Bool {

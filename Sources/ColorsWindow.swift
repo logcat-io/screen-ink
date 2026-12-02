@@ -26,7 +26,7 @@ final class ColorEditor: NSObject {
         panel.showsAlpha = true
         panel.isContinuous = true
         panel.color = Settings.shared.palette[slot]
-        panel.title = "색 \(slot + 1)"
+        panel.title = L("색 \(slot + 1)", "Color \(slot + 1)")
         panel.setTarget(self)
         panel.setAction(#selector(colorChanged(_:)))
         // 그리기 중이면 오버레이(메뉴 막대보다 위) 아래로 깔리지 않게 그 위로 올린다.
@@ -52,7 +52,7 @@ private final class SlotSwatch: NSView {
         translatesAutoresizingMaskIntoConstraints = false
         widthAnchor.constraint(equalToConstant: 38).isActive = true
         heightAnchor.constraint(equalToConstant: 54).isActive = true
-        toolTip = "색 \(slot + 1) 바꾸기"
+        toolTip = L("색 \(slot + 1) 바꾸기", "Edit color \(slot + 1)")
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -76,7 +76,7 @@ private final class SlotSwatch: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityLabel() -> String? { "색 \(slot + 1) 바꾸기" }
+    override func accessibilityLabel() -> String? { L("색 \(slot + 1) 바꾸기", "Edit color \(slot + 1)") }
     override func accessibilityValue() -> Any? { Settings.shared.palette[slot].hexString }
     override func isAccessibilitySelected() -> Bool { Settings.shared.colorIndex == slot }
     override func accessibilityPerformPress() -> Bool {
@@ -100,7 +100,7 @@ private final class PresetRow: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         heightAnchor.constraint(equalToConstant: 46).isActive = true
-        toolTip = "\(preset.name) 팔레트 적용 · \(preset.note)"
+        toolTip = L("\(preset.name) 팔레트 적용 · \(preset.note)", "Use \(preset.name) · \(preset.note)")
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -115,7 +115,7 @@ private final class PresetRow: NSView {
     override func mouseExited(with event: NSEvent) { hovering = false }
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityLabel() -> String? { "\(preset.name) 팔레트 적용" }
+    override func accessibilityLabel() -> String? { L("\(preset.name) 팔레트 적용", "Use \(preset.name) palette") }
     override func accessibilityHelp() -> String? { preset.note }
     override func isAccessibilitySelected() -> Bool { preset.matches(Settings.shared.palette) }
     override func accessibilityPerformPress() -> Bool {
@@ -160,7 +160,7 @@ final class ColorsWindowController: NSWindowController {
     convenience init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 600),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.title = "ScreenInk 색"
+        window.title = L("ScreenInk 색", "ScreenInk Colors")
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 460, height: 360)
         self.init(window: window)
@@ -178,9 +178,10 @@ final class ColorsWindowController: NSWindowController {
         stack.edgeInsets = NSEdgeInsets(top: 18, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
-        stack.addArrangedSubview(header("지금 팔레트"))
+        stack.addArrangedSubview(header(L("지금 팔레트", "Current palette")))
         let hint = NSTextField(wrappingLabelWithString:
-            "칸을 누르면 색상 패널이 열려. 스포이드로 화면 색을 집거나 불투명도를 낮춰 형광펜처럼 쓸 수 있어. 그리는 중에는 도구 패널의 색을 오른쪽 클릭하거나 ⌘I로도 열려.")
+            L("칸을 누르면 색상 패널이 열려. 스포이드로 화면 색을 집거나 불투명도를 낮춰 형광펜처럼 쓸 수 있어. 그리는 중에는 도구 패널의 색을 오른쪽 클릭하거나 ⌘I로도 열려.",
+              "Click a swatch to open the color panel. Pick a color from the screen with the eyedropper, or lower the opacity to use it like a highlighter. While drawing, right-click a swatch in the tool panel or press ⌘I."))
         hint.textColor = .secondaryLabelColor
         hint.font = .systemFont(ofSize: 12)
         hint.preferredMaxLayoutWidth = 410
@@ -193,7 +194,7 @@ final class ColorsWindowController: NSWindowController {
         stack.addArrangedSubview(slotRow)
         stack.setCustomSpacing(22, after: slotRow)
 
-        stack.addArrangedSubview(header("추천 팔레트"))
+        stack.addArrangedSubview(header(L("추천 팔레트", "Palettes")))
         for preset in PalettePreset.all {
             let row = PresetRow(preset: preset)
             row.onPick = { Settings.shared.apply($0) }

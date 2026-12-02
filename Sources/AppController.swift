@@ -11,10 +11,10 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     private var timer: Timer?
     private var previousApp: NSRunningApplication?
     private(set) var drawing = false
-    /// 고스트 모드에서 fn이나 ⌃를 누르고 있는 동안만 true. 그동안 클릭 통과를 끄고 그림을 받는다.
-    /// 외장 키보드는 fn을 macOS에 보내지 않는 경우가 많아서 ⌃도 받는다.
+    /// 그림 고정 중 ⌃를 누르고 있는 동안만 true. 그동안 클릭 통과를 끄고 그림을 받는다.
+    /// ⌃는 어떤 키보드든 macOS에 보낸다(외장 키보드는 fn을 안 보내는 경우가 많다).
     private var fnDrawing = false
-    /// 지금 눌린 수정 키와 마우스 버튼. 테스트에서 fn을 흉내 내려고 바꿔 끼울 수 있게 해 둔다.
+    /// 지금 눌린 수정 키와 마우스 버튼. 테스트에서 ⌃를 흉내 내려고 바꿔 끼울 수 있게 해 둔다.
     var currentModifiers: () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
     var currentMouseButtons: () -> Int = { NSEvent.pressedMouseButtons }
 
@@ -65,8 +65,11 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         var errors: [String] = []
         defer {
             center.registrationErrors = errors
-            statusItem.button?.toolTip = errors.isEmpty ? "ScreenInk · 왼쪽 클릭: 그리기 · 오른쪽 클릭: 설정"
-                : "전역 단축키 등록 실패 · 설정 → 단축키에서 다른 조합을 골라 줘\n" + errors.joined(separator: "\n")
+            statusItem.button?.toolTip = errors.isEmpty
+                ? L("ScreenInk · 왼쪽 클릭: 그리기 · 오른쪽 클릭: 설정", "ScreenInk · Click: draw · Right-click: settings")
+                : L("전역 단축키 등록 실패 · 설정 → 단축키에서 다른 조합을 골라 줘\n",
+                    "Some global shortcuts couldn't be registered. Pick another combination in Settings → Shortcuts.\n")
+                    + errors.joined(separator: "\n")
         }
         guard !Shortcuts.shared.isRecording else { return }
         let actions: [(ShortcutAction, () -> Void)] = [
@@ -77,7 +80,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         for (action, handler) in actions {
             guard let combo = Shortcuts.shared.combo(for: action) else { continue }
             let status = center.register(keyCode: Int(combo.keyCode), modifiers: combo.carbonModifiers, handler: handler)
-            if status != noErr { errors.append("\(action.title) (\(combo.display)): 등록 실패 [\(status)]") }
+            if status != noErr { errors.append("\(action.title) (\(combo.display)): " + L("등록 실패", "failed") + " [\(status)]") }
         }
     }
 
@@ -135,13 +138,13 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         guard drawing else { return }
         overlays.forEach { $0.canvas.commitText() }
         drawing = false
-        // 손전등은 그리기 모드의 도구다. 헤일로와 달리 그리기를 끝내면 같이 끈다.
+        // 스포트라이트는 그리기 모드의 도구다. 커서 링과 달리 그리기를 끝내면 같이 끈다.
         settings.flashlight = false
         updateVisibility()
-        // 고스트 모드면 그리기를 끝내도 그림이 남는다. 모르고 켜 둔 사람은 "안 지워진다"고 느끼니 이유와 끄는 법을 알려 준다.
+        // 그림 고정이면 그리기를 끝내도 그림이 남는다. 모르고 켜 둔 사람은 "안 지워진다"고 느끼니 이유와 끄는 법을 알려 준다.
         if settings.ghost, overlays.contains(where: { !$0.canvas.items.isEmpty }) {
-            let off = Shortcuts.shared.combo(for: .toggleGhost).map { " · \($0.display)로 끄면 사라져" } ?? ""
-            overlayUnderMouse()?.canvas.showHint("고스트 모드라 그림을 남겨 뒀어\(off)", duration: 3)
+            let off = Shortcuts.shared.combo(for: .toggleGhost).map { L(" · \($0.display)로 풀면 사라져", " · \($0.display) to unpin") } ?? ""
+            overlayUnderMouse()?.canvas.showHint(L("그림 고정 중이라 그림을 남겨 뒀어", "Drawings stay pinned") + off, duration: 3)
         }
         if restoreFocus, let app = previousApp, !app.isTerminated { app.activate(options: []) }
         previousApp = nil
@@ -150,17 +153,19 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     @objc func toggleGhost() {
         settings.ghost.toggle()
         updateVisibility()
-        // 고스트 모드에서는 클릭이 아래 앱으로 가서, 켜자마자 "왜 안 그려지지" 하기 쉽다. 쓰는 법을 잠깐 띄운다.
+        // 그림 고정 중에는 클릭이 아래 앱으로 가서, 켜자마자 "왜 안 그려지지" 하기 쉽다. 쓰는 법을 잠깐 띄운다.
         let canvas = overlayUnderMouse()?.canvas
         if settings.ghost {
-            let draw = Shortcuts.shared.combo(for: .toggleDrawing).map { " · \($0.display)로 그리기 모드" } ?? ""
-            canvas?.showHint("고스트 모드: 그림은 남고 클릭은 아래 앱으로 · fn이나 ⌃ 누른 채 그리기\(draw)", duration: 3)
+            canvas?.showHint(drawing
+                ? L("그림 고정 켬 · 그리기를 끝내도 그림이 남아", "Pinned · drawings stay after you stop drawing")
+                : L("그림 고정 켬 · 클릭은 아래 앱으로 · ⌃ 누른 채 그리기", "Pinned · clicks go to the app below · hold ⌃ to draw"),
+                duration: 3)
         } else if drawing {
-            canvas?.showHint("고스트 모드 끔", duration: 1.5)
+            canvas?.showHint(L("그림 고정 끔", "Unpinned"), duration: 1.5)
         }
     }
 
-    /// 헤일로를 어디서 켜고 끄든(단축키·설정 패널·도구 단축키) 오버레이를 띄울지 다시 정한다.
+    /// 커서 링을 어디서 켜고 끄든(단축키·설정 패널·도구 단축키) 오버레이를 띄울지 다시 정한다.
     private var shownHalo = false
     @objc private func settingsChanged() {
         if settings.halo != shownHalo { updateVisibility() }
@@ -169,12 +174,12 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     func toggleHalo() {
         settings.halo.toggle()
         if drawing || settings.ghost {
-            overlayUnderMouse()?.canvas.showHint(settings.halo ? "커서 헤일로 켬" : "커서 헤일로 끔")
+            overlayUnderMouse()?.canvas.showHint(settings.halo ? L("커서 링 켬", "Cursor ring on") : L("커서 링 끔", "Cursor ring off"))
         }
     }
 
     private func updateVisibility() {
-        // 헤일로는 그리기가 꺼져 있어도 보여야 해서, 헤일로만 켜져 있으면 그림은 숨기고 클릭은 통과시킨 채 오버레이를 띄운다.
+        // 커서 링은 그리기가 꺼져 있어도 보여야 해서, 링만 켜져 있으면 그림은 숨기고 클릭은 통과시킨 채 오버레이를 띄운다.
         shownHalo = settings.halo
         let showsDrawings = drawing || settings.ghost
         let show = showsDrawings || settings.halo
@@ -241,8 +246,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
             return
         }
         let mods = currentModifiers()
-        let fn = mods.contains(.function) || mods.contains(.control)
-        // 그리는 도중 fn을 먼저 떼도 획이 끊기지 않게, 버튼을 놓은 뒤에만 클릭 통과로 돌아간다.
+        let fn = mods.contains(.control)
+        // 그리는 도중 ⌃를 먼저 떼도 획이 끊기지 않게, 버튼을 놓은 뒤에만 클릭 통과로 돌아간다.
         if fn != fnDrawing, fn || currentMouseButtons() == 0 {
             fnDrawing = fn
             updateVisibility()
@@ -284,7 +289,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "ScreenInk 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("ScreenInk 종료", "Quit ScreenInk"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
         let editItem = NSMenuItem()
@@ -402,7 +407,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         overlays.forEach { $0.canvas.commitText() }
         let candidates = overlays.filter { !$0.canvas.items.isEmpty }
         guard !candidates.isEmpty else {
-            showAlert("저장할 그림이 없어", "그림이나 글자를 넣은 뒤 다시 저장해 줘.")
+            showAlert(L("저장할 그림이 없어", "Nothing to save"),
+                      L("그림이나 글자를 넣은 뒤 다시 저장해 줘.", "Draw or type something first, then save again."))
             return
         }
         var saved: [URL] = []
@@ -411,13 +417,16 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
             if let url = window.canvas.saveSnapshot() {
                 saved.append(url)
             } else {
-                let reason = window.canvas.lastSnapshotError?.localizedDescription ?? "알 수 없는 오류"
-                failures.append("화면 \(window.displayID): \(reason)")
+                let reason = window.canvas.lastSnapshotError?.localizedDescription ?? L("알 수 없는 오류", "Unknown error")
+                failures.append(L("화면", "Display") + " \(window.displayID): \(reason)")
             }
         }
         if !failures.isEmpty {
-            let success = saved.isEmpty ? "" : "\(saved.count)개 화면은 바탕화면에 저장했어.\n\n"
-            showAlert(saved.isEmpty ? "그림을 저장하지 못했어" : "일부 그림을 저장하지 못했어", success + failures.joined(separator: "\n"))
+            let success = saved.isEmpty ? "" : L("\(saved.count)개 화면은 사진/ScreenInk에 저장했어.\n\n",
+                                                 "Saved \(saved.count) screen(s) to Pictures/ScreenInk.\n\n")
+            showAlert(saved.isEmpty ? L("그림을 저장하지 못했어", "Couldn't save the drawing")
+                                    : L("일부 그림을 저장하지 못했어", "Some drawings weren't saved"),
+                      success + failures.joined(separator: "\n"))
         }
         presentSaved(saved)
     }
@@ -426,14 +435,15 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     func saveScreen(_ canvas: CanvasView) {
         canvas.commitText()
         guard !canvas.items.isEmpty else {
-            canvas.showHint("저장할 그림이 없어")
+            canvas.showHint(L("저장할 그림이 없어", "Nothing to save"))
             NSSound.beep()
             return
         }
         if let url = canvas.saveSnapshot() {
             presentSaved([url])
         } else {
-            showAlert("그림을 저장하지 못했어", canvas.lastSnapshotError?.localizedDescription ?? "알 수 없는 오류")
+            showAlert(L("그림을 저장하지 못했어", "Couldn't save the drawing"),
+                      canvas.lastSnapshotError?.localizedDescription ?? L("알 수 없는 오류", "Unknown error"))
         }
     }
 
@@ -442,7 +452,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         guard !saved.isEmpty else { return }
         if drawing || settings.ghost {
             settingsPanel?.hide()
-            overlayUnderMouse()?.canvas.showHint("바탕화면에 저장했어 · \(saved.count)개 파일", duration: 2.5)
+            overlayUnderMouse()?.canvas.showHint(L("사진/ScreenInk에 저장했어 · \(saved.count)개 파일",
+                                                   "Saved to Pictures/ScreenInk · \(saved.count) file(s)"), duration: 2.5)
             saveFeedback?.close()
             saveFeedback = SaveFeedback(count: saved.count, screen: screenUnderMouse()) { [weak self] in
                 if self?.drawing == true { self?.exitDrawing(restoreFocus: false) }
@@ -465,12 +476,14 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
             } else {
                 try SMAppService.mainApp.register()
                 if SMAppService.mainApp.status == .requiresApproval {
-                    showAlert("로그인 시 실행 승인 필요", "시스템 설정 → 일반 → 로그인 항목에서 ScreenInk를 허용해 줘.")
+                    showAlert(L("로그인 시 실행 승인 필요", "Approve Open at Login"),
+                              L("시스템 설정 → 일반 → 로그인 항목에서 ScreenInk를 허용해 줘.",
+                                "Allow ScreenInk in System Settings → General → Login Items."))
                     SMAppService.openSystemSettingsLoginItems()
                 }
             }
         } catch {
-            showAlert("로그인 항목을 바꾸지 못했어", error.localizedDescription)
+            showAlert(L("로그인 항목을 바꾸지 못했어", "Couldn't change Open at Login"), error.localizedDescription)
         }
     }
 

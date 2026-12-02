@@ -29,7 +29,7 @@ final class ShortcutRecorder: NSButton {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func refresh() {
-        title = recording ? "키를 누르세요…" : Shortcuts.shared.display(for: shortcutAction)
+        title = recording ? L("키를 누르세요…", "Press keys…") : Shortcuts.shared.display(for: shortcutAction)
         font = Shortcuts.shared.isCustomized(shortcutAction) && !recording
             ? .boldSystemFont(ofSize: NSFont.systemFontSize)
             : .systemFont(ofSize: NSFont.systemFontSize)
@@ -74,7 +74,7 @@ final class ShortcutRecorder: NSButton {
         }
         if shortcutAction.isGlobal, !combo.isSafeForGlobal {
             NSSound.beep()
-            onReject?("어디서나 쓰는 단축키에는 ⌘·⌃·⌥ 중 하나를 같이 눌러야 해.")
+            onReject?(L("어디서나 쓰는 단축키에는 ⌘·⌃·⌥ 중 하나를 같이 눌러야 해.", "Global shortcuts need ⌘, ⌃ or ⌥."))
             return
         }
         let displaced = Shortcuts.shared.set(combo, for: shortcutAction)
@@ -95,7 +95,7 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
     convenience init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 640),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.title = "ScreenInk 단축키"
+        window.title = L("ScreenInk 단축키", "ScreenInk Shortcuts")
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 420, height: 320)
         self.init(window: window)
@@ -118,7 +118,8 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         let intro = NSTextField(wrappingLabelWithString:
-            "버튼을 누르고 새 키 조합을 입력해. Esc는 취소, ⌫는 단축키 끄기. 이미 쓰는 조합을 넣으면 원래 쓰던 쪽은 비워져.")
+            L("버튼을 누르고 새 키 조합을 입력해. Esc는 취소, ⌫는 단축키 끄기. 이미 쓰는 조합을 넣으면 원래 쓰던 쪽은 비워져.",
+              "Click a button, then press the new keys. Esc cancels, ⌫ turns the shortcut off. A combination already in use moves here and the old one is cleared."))
         intro.textColor = .secondaryLabelColor
         intro.preferredMaxLayoutWidth = 370
         stack.addArrangedSubview(intro)
@@ -140,7 +141,8 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         }
 
         let fixed = NSTextField(wrappingLabelWithString:
-            "바꿀 수 없는 조작: ⌥ 누른 채 펜 떼기(화살촉) · ⌃⌥ 드래그(지우개) · Shift만 탭(손전등) · Shift 드래그(각도·비율 고정) · ⌃1–⌃0(번호 배지) · ⌥+스크롤(굵기) · 고스트 모드에서 fn·⌃(그리기)")
+            L("바꿀 수 없는 조작: ⌥ 누른 채 펜 떼기(화살촉) · 오른쪽 버튼 드래그(지우기) · Shift 드래그(각도·비율 고정) · ⌥ 드래그(가운데서 키우기) · ⌥+스크롤(굵기) · 그림 고정 중 ⌃(그리기)",
+              "Fixed gestures: release with ⌥ (arrowhead) · right-drag (erase) · Shift-drag (snap angle/ratio) · ⌥-drag (from center) · ⌥+scroll (size) · ⌃ while pinned (draw)"))
         fixed.textColor = .secondaryLabelColor
         fixed.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         fixed.preferredMaxLayoutWidth = 370
@@ -151,7 +153,7 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         message.preferredMaxLayoutWidth = 370
         stack.addArrangedSubview(message)
 
-        let resetAll = NSButton(title: "모두 기본값으로", target: self, action: #selector(resetAllShortcuts))
+        let resetAll = NSButton(title: L("모두 기본값으로", "Restore All Defaults"), target: self, action: #selector(resetAllShortcuts))
         resetAll.bezelStyle = .rounded
         stack.addArrangedSubview(resetAll)
 
@@ -185,10 +187,11 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         recorder.onReject = { [weak self] text in self?.message.stringValue = text }
         recorders.append(recorder)
 
-        let reset = NSButton(image: NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: "기본값으로")!,
+        let reset = NSButton(image: NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: L("기본값으로", "Restore default"))!,
                              target: self, action: #selector(resetOne(_:)))
         reset.isBordered = false
-        reset.toolTip = "기본값(\(action.defaultCombo?.display ?? "없음"))으로 되돌리기"
+        reset.toolTip = L("기본값(\(action.defaultCombo?.display ?? "없음"))으로 되돌리기",
+                          "Restore default (\(action.defaultCombo?.display ?? "none"))")
         reset.tag = ShortcutAction.allCases.firstIndex(of: action) ?? 0
 
         let row = NSStackView(views: [label, recorder, reset])
@@ -202,7 +205,7 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
             message.stringValue = ""
         } else {
             let names = displaced.map { "‘\($0.title)’" }.joined(separator: ", ")
-            message.stringValue = "\(names)에서 쓰던 조합이라 그쪽 단축키는 비웠어."
+            message.stringValue = L("\(names)에서 쓰던 조합이라 그쪽 단축키는 비웠어.", "Cleared the shortcut for \(names), which used this combination.")
         }
     }
 
@@ -219,7 +222,8 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
     @objc private func refreshRegistrationErrors() {
         let errors = HotKeyCenter.shared.registrationErrors
         registrationMessage.stringValue = errors.isEmpty ? "" :
-            errors.joined(separator: "\n") + "\n다른 앱이나 시스템이 사용 중일 수 있어. 다른 키 조합을 골라 줘."
+            errors.joined(separator: "\n") + L("\n다른 앱이나 시스템이 사용 중일 수 있어. 다른 키 조합을 골라 줘.",
+                                                 "\nAnother app or macOS may be using it. Pick a different combination.")
         registrationMessage.isHidden = errors.isEmpty
     }
 

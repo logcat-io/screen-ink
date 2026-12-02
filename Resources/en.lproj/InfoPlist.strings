@@ -1,0 +1,2 @@
+/* macOS가 이 앱의 언어 목록(영어·한국어)을 알도록 두는 파일. 화면 글자는 Sources/L10n.swift의 L()이 고른다. */
+"CFBundleDisplayName" = "ScreenInk";

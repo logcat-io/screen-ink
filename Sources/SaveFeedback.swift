@@ -51,12 +51,12 @@ private struct SaveFeedbackView: View {
         HStack(spacing: 14) {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("바탕화면에 저장했어").font(.system(size: 13, weight: .semibold))
-                Text("PNG 파일 \(count)개").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L("사진/ScreenInk에 저장했어", "Saved to Pictures/ScreenInk")).font(.system(size: 13, weight: .semibold))
+                Text(L("PNG 파일 \(count)개", count == 1 ? "1 PNG file" : "\(count) PNG files")).font(.system(size: 11)).foregroundStyle(.secondary)
             }
-            Button("Finder에서 보기", action: reveal).controlSize(.small)
+            Button(L("Finder에서 보기", "Show in Finder"), action: reveal).controlSize(.small)
             Button(action: dismiss) { Image(systemName: "xmark") }
-                .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("저장 안내 닫기")
+                .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L("저장 안내 닫기", "Dismiss"))
         }
         .padding(16)
         .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12))

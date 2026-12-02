@@ -40,7 +40,6 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     private var erasing = false
     private var erasedThisGesture = false
     private var penEraserEnd = false
-    private var shiftTap = false
     private var exporting = false
     private var editor: NSTextField?
     /// −/+로 굵기를 바꾼 직후 커서에 크기 미리보기를 띄울 마감 시각.
@@ -51,7 +50,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     private var hintUntil: TimeInterval = 0
 
     /// 창 좌표의 마우스 위치. 이 화면 밖이면 nil. AppController의 타이머가 갱신한다.
-    /// 헤일로처럼 커서만 따라다니는 장식이면 옛 자리와 새 자리만 다시 그린다. 화면 전체를 60Hz로 다시 그리지 않으려고.
+    /// 커서 링처럼 커서만 따라다니는 장식이면 옛 자리와 새 자리만 다시 그린다. 화면 전체를 60Hz로 다시 그리지 않으려고.
     var mouse: CGPoint? {
         didSet {
             guard mouse != oldValue, needsPointerRedraw else { return }
@@ -68,12 +67,12 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     static let haloRadius: CGFloat = 28
 
-    /// 그림을 보여 주는 상태(그리기 모드 또는 고스트 모드). false면 헤일로만 그린다.
+    /// 그림을 보여 주는 상태(그리기 모드 또는 그림 고정). false면 커서 링만 그린다.
     var showsDrawings = true {
         didSet { if showsDrawings != oldValue { needsDisplay = true } }
     }
 
-    /// 입력을 받는 상태(그리기 모드 또는 고스트 모드에서 fn·⌃를 누른 동안).
+    /// 입력을 받는 상태(그리기 모드 또는 그림 고정 중 ⌃를 누른 동안).
     var drawingActive = false {
         didSet {
             guard drawingActive != oldValue else { return }
@@ -118,7 +117,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     // MARK: - 그리기
 
     override func draw(_ dirtyRect: NSRect) {
-        // 그리기·고스트가 다 꺼져 있고 헤일로만 켜져 있으면 헤일로 하나만 그린다(클릭은 전부 통과).
+        // 그리기·그림 고정이 다 꺼져 있고 커서 링만 켜져 있으면 링 하나만 그린다(클릭은 전부 통과).
         if !showsDrawings, !exporting {
             if settings.halo, let m = mouse { drawHalo(at: m) }
             return
@@ -148,7 +147,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         drawPointerDecorations()
     }
 
-    /// 손전등은 그리는 동안에만 화면을 어둡게 한다. 고스트 모드로 그림만 남아 있을 때는 클릭이 아래 앱으로 가므로 가리지 않는다.
+    /// 스포트라이트는 그리는 동안에만 화면을 어둡게 한다. 그림 고정으로 그림만 남아 있을 때는 클릭이 아래 앱으로 가므로 가리지 않는다.
     private var flashlightVisible: Bool { settings.flashlight && drawingActive }
 
     private func drawPointerDecorations() {
@@ -222,11 +221,23 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         needsDisplay = true
     }
 
+    /// 커서 링: 옅게 채운 원에 또렷한 테두리. 밝은 화면에서도 어두운 화면에서도 보이게 바깥에 어두운 실선을 한 겹 더 두른다.
     private func drawHalo(at m: CGPoint) {
-        let r = CanvasView.haloRadius
-        NSColor.systemYellow.withAlphaComponent(0.35).setFill()
-        NSBezierPath(ovalIn: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2)).fill()
+        let r = CanvasView.haloRadius - 2
+        let circle = CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2)
+        CanvasView.ringColor.withAlphaComponent(0.16).setFill()
+        NSBezierPath(ovalIn: circle).fill()
+        let outer = NSBezierPath(ovalIn: circle.insetBy(dx: -1.25, dy: -1.25))
+        outer.lineWidth = 1
+        NSColor(white: 0, alpha: 0.28).setStroke()
+        outer.stroke()
+        let ring = NSBezierPath(ovalIn: circle)
+        ring.lineWidth = 2.5
+        CanvasView.ringColor.withAlphaComponent(0.95).setStroke()
+        ring.stroke()
     }
+
+    static let ringColor = NSColor(srgbRed: 1, green: 0.78, blue: 0.2, alpha: 1)
 
     // MARK: - 마우스·펜
 
@@ -239,18 +250,14 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     }
 
     override func mouseDown(with event: NSEvent) {
-        shiftTap = false
         if window?.isKeyWindow == false { host?.canvasWantsKey(self) }
         if editor != nil {
             commitText()
             return
         }
         let p = convert(event.locationInWindow, from: nil)
-        let mods = event.modifierFlags
-        if settings.tool == .eraser || penEraserEnd || (mods.contains(.control) && mods.contains(.option)) {
-            erasing = true
-            erasedThisGesture = false
-            erase(at: p)
+        if settings.tool == .eraser || penEraserEnd {
+            beginErasing(at: p)
             return
         }
         dragStart = p
@@ -269,6 +276,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             current = shapeItem(from: p, to: p, modifiers: [])
         case .text:
             beginText(at: p)
+        case .number:
+            addBadge(at: p)
         case .hand:
             handIndex = items.lastIndex { $0.hit(p, tolerance: 6) }
             if handIndex != nil {
@@ -535,6 +544,31 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         return Item(shape: shape, color: settings.color, width: settings.width, fill: settings.shapeFill)
     }
 
+    /// 오른쪽 버튼으로 끌면 어떤 도구에서든 지운다. 지우개로 바꿨다 돌아오지 않아도 된다.
+    override func rightMouseDown(with event: NSEvent) {
+        if window?.isKeyWindow == false { host?.canvasWantsKey(self) }
+        commitText()
+        cancelGesture()
+        beginErasing(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func rightMouseDragged(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        mouse = p
+        if erasing { erase(at: p) }
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        erasing = false
+        needsDisplay = true
+    }
+
+    private func beginErasing(at p: CGPoint) {
+        erasing = true
+        erasedThisGesture = false
+        erase(at: p)
+    }
+
     private func erase(at p: CGPoint) {
         let kept = items.filter { !$0.hit(p, tolerance: settings.eraserRadius) }
         guard kept.count != items.count else { return }
@@ -548,15 +582,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     // MARK: - 키보드
 
-    private static let digitKeys: [UInt16: Int] = [
-        18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9, 29: 0,
-    ]
-
     /// − / + 키(=, ⇧=, 키패드 포함)는 단축키 설정과 상관없이 늘 굵기를 바꾼다. 단축키에 걸어 둔 키가 먼저다.
     private static let sizeKeys: [UInt16: CGFloat] = [27: -1, 24: 1, 78: -1, 69: 1]
 
     override func keyDown(with event: NSEvent) {
-        shiftTap = false
         if let action = Shortcuts.shared.action(for: event) {
             perform(action)
             return
@@ -564,10 +593,6 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         let mods = event.modifierFlags.intersection(KeyCombo.relevant)
         if let direction = CanvasView.sizeKeys[event.keyCode], mods.subtracting(.shift).isEmpty {
             adjustSize(direction)
-            return
-        }
-        if mods == .control, let n = CanvasView.digitKeys[event.keyCode] {
-            addBadge(n == 0 ? 10 : n)
         }
     }
 
@@ -585,23 +610,23 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         case .shapeFill:
             let all = ShapeFill.allCases
             settings.shapeFill = all[((all.firstIndex(of: settings.shapeFill) ?? 0) + 1) % all.count]
-            showHint("도형 채우기: \(settings.shapeFill.title)")
+            showHint(L("도형 채우기: ", "Shape fill: ") + settings.shapeFill.title)
         case .halo:
             settings.halo.toggle()
-            showHint(settings.halo ? "커서 헤일로 켬" : "커서 헤일로 끔")
+            showHint(settings.halo ? L("커서 링 켬", "Cursor ring on") : L("커서 링 끔", "Cursor ring off"))
         case .laserGlow:
             settings.laserGlow.toggle()
-            showHint(settings.laserGlow ? "레이저 네온 글로우 켬" : "레이저 네온 글로우 끔")
+            showHint(settings.laserGlow ? L("네온 글로우 켬", "Neon glow on") : L("네온 글로우 끔", "Neon glow off"))
         case .laserColor:
             let all = LaserGradient.all
             let next = all[((all.firstIndex { $0.id == settings.laserGradient } ?? 0) + 1) % all.count]
             settings.laserGradient = next.id
-            showHint("레이저 색: \(next.name)")
+            showHint(L("레이저 색: ", "Laser color: ") + next.name)
         case .laserEffect:
             let all = LaserEffect.allCases
             let next = all[((all.firstIndex(of: settings.laserEffect) ?? 0) + 1) % all.count]
             settings.laserEffect = next
-            showHint("레이저 효과: \(next.title)")
+            showHint(L("레이저 효과: ", "Laser effect: ") + next.title)
         case .clearAll: host?.clearAllScreens()
         case .settings: host?.toggleSettingsFromPanel()
         case .pickColor: ColorEditor.shared.edit(slot: settings.colorIndex)
@@ -618,23 +643,16 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
     }
 
-    /// Shift만 눌렀다 떼면 손전등을 켜고 끈다. 중간에 다른 키·클릭이 끼면 취소한다.
-    override func flagsChanged(with event: NSEvent) {
-        let mods = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
-        if mods == .shift {
-            // 드래그 중 Shift는 비율 고정이다. 떼더라도 손전등을 켜지 않는다.
-            shiftTap = NSEvent.pressedMouseButtons == 0 && current == nil && !erasing && handIndex == nil
-        } else if mods.isEmpty, shiftTap {
-            shiftTap = false
-            settings.flashlight.toggle()
-        } else {
-            shiftTap = false
-        }
+    /// 번호 도구: 누른 자리에 이 화면의 다음 번호를 찍는다. 지우거나 실행 취소하면 남은 번호의 다음부터 다시 센다.
+    var nextBadgeNumber: Int {
+        items.reduce(0) { result, item in
+            if case let .badge(n, _) = item.shape { return max(result, n) }
+            return result
+        } + 1
     }
 
-    private func addBadge(_ number: Int) {
-        let center = mouse ?? CGPoint(x: bounds.midX, y: bounds.midY)
-        add(Item(shape: .badge(number, center: center), color: settings.color, width: settings.width))
+    private func addBadge(at center: CGPoint) {
+        add(Item(shape: .badge(nextBadgeNumber, center: center), color: settings.color, width: settings.width))
     }
 
     // MARK: - 실행 취소
@@ -764,9 +782,9 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
         var errorDescription: String? {
             switch self {
-            case .empty: return "저장할 그림이 없어."
-            case .renderFailed: return "그림을 이미지로 만들지 못했어."
-            case let .writeFailed(error): return "파일을 쓰지 못했어: \(error.localizedDescription)"
+            case .empty: return L("저장할 그림이 없어.", "There is nothing to save.")
+            case .renderFailed: return L("그림을 이미지로 만들지 못했어.", "Couldn't render the drawing.")
+            case let .writeFailed(error): return L("파일을 쓰지 못했어: ", "Couldn't write the file: ") + error.localizedDescription
             }
         }
     }
@@ -776,14 +794,25 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
     func copyDrawings() {
         commitText()
-        guard !items.isEmpty else { lastSnapshotError = .empty; showHint("복사할 그림이 없어"); return NSSound.beep() }
+        guard !items.isEmpty else { lastSnapshotError = .empty; showHint(L("복사할 그림이 없어", "Nothing to copy")); return NSSound.beep() }
         guard let result = render() else { lastSnapshotError = .renderFailed; return NSSound.beep() }
         lastSnapshotError = nil
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([result.image])
         NSSound(named: "Tink")?.play()
-        showHint("그림을 클립보드에 복사했어")
+        showHint(L("그림을 클립보드에 복사했어", "Copied to clipboard"))
     }
+
+    /// PNG를 모으는 폴더: 사진/ScreenInk. App Store 샌드박스에서도 사진 폴더 권한 하나로 쓸 수 있는 자리다.
+    /// 샌드박스 안에서는 사진 폴더가 컨테이너 속 바로가기로 잡혀서, Finder에 진짜 경로가 보이게 풀어 둔다.
+    static var saveFolder: URL {
+        if let override = saveFolderOverride { return override }
+        let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].resolvingSymlinksInPath()
+        return pictures.appendingPathComponent("ScreenInk", isDirectory: true)
+    }
+
+    /// 테스트에서 사용자 사진 폴더 대신 쓸 폴더.
+    static var saveFolderOverride: URL?
 
     @discardableResult
     func saveSnapshot() -> URL? {
@@ -800,14 +829,15 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         }
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
-        var url = desktop.appendingPathComponent("ScreenInk \(formatter.string(from: Date())).png")
+        let folder = CanvasView.saveFolder
+        var url = folder.appendingPathComponent("ScreenInk \(formatter.string(from: Date())).png")
         var suffix = 2
         while FileManager.default.fileExists(atPath: url.path) {
-            url = desktop.appendingPathComponent("ScreenInk \(formatter.string(from: Date())) \(suffix).png")
+            url = folder.appendingPathComponent("ScreenInk \(formatter.string(from: Date())) \(suffix).png")
             suffix += 1
         }
         do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try result.png.write(to: url)
             lastSnapshotError = nil
             NSSound(named: "Pop")?.play()
@@ -842,7 +872,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
                  color: settings.palette[4], width: 4),
             Item(shape: .rect(CGRect(x: w * 0.45, y: h * 0.4, width: 220, height: 140)), color: settings.palette[3], width: 4),
             Item(shape: .ellipse(CGRect(x: w * 0.65, y: h * 0.4, width: 200, height: 140)), color: settings.palette[2], width: 4),
-            Item(shape: .text("ScreenInk 테스트", origin: CGPoint(x: w * 0.2, y: h * 0.3), size: 32), color: settings.palette[5], width: 4),
+            Item(shape: .text(L("ScreenInk 테스트", "ScreenInk demo"), origin: CGPoint(x: w * 0.2, y: h * 0.3), size: 32), color: settings.palette[5], width: 4),
             Item(shape: .badge(1, center: CGPoint(x: w * 0.47, y: h * 0.62)), color: settings.palette[1], width: 4),
         ]
         needsDisplay = true
