@@ -297,11 +297,12 @@ Sources/
 tools/
   sdk.sh                            컴파일러에 맞는 SDK 고르기
   make-icon.sh, icon/main.swift     Resources/AppIcon.icns, logo.png 생성
+  make-demo.sh, demo/main.swift     시연 영상 build/demo-ko.mp4, demo-en.mp4 생성 (ffmpeg 필요)
 Resources/
   en.lproj, ko.lproj                macOS에 앱이 지원하는 언어를 알리는 폴더
 ```
 
-로고를 고쳤으면 `./tools/make-icon.sh`로 아이콘을 다시 만들고 빌드한다.
+로고를 고쳤으면 `./tools/make-icon.sh`로 아이콘을 다시 만들고 빌드한다. 화면이나 기능이 바뀌면 `./tools/make-demo.sh`로 시연 영상을 다시 만든다. 앱의 그리기·도구 패널 코드로 프레임을 그려서, 화면을 녹화하지 않는다.
 
 확인용 실행 인자가 있다.
 

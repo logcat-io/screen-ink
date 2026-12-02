@@ -297,11 +297,12 @@ Sources/
 tools/
   sdk.sh                            picks the SDK that matches the compiler
   make-icon.sh, icon/main.swift     generate Resources/AppIcon.icns and logo.png
+  make-demo.sh, demo/main.swift     generate the demo videos build/demo-ko.mp4, demo-en.mp4 (needs ffmpeg)
 Resources/
   en.lproj, ko.lproj                tell macOS which languages the app supports
 ```
 
-If you change the logo, run `./tools/make-icon.sh` to regenerate the icons, then build.
+If you change the logo, run `./tools/make-icon.sh` to regenerate the icons, then build. When the UI or features change, run `./tools/make-demo.sh` to remake the demo videos. It draws each frame with the app's own canvas and tool panel code, so nothing records your screen.
 
 Some launch arguments help with testing:
 
