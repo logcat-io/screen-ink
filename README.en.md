@@ -8,7 +8,7 @@
 
 <p align="center"><a href="README.md">한국어</a> · <b>English</b></p>
 
-<p align="center"><img src="docs/images/hero.png" alt="Rectangle, arrow, text, numbers and a highlighter drawn over an app window, with a prism laser scattering stars. The tool panel sits on the left."></p>
+<p align="center"><img src="docs/images/demo-en.gif" alt="A 28-second demo. Over an app window: a pen circle and a quick arrow, highlighter, numbers, a rounded rectangle, an arrow and text, then a right-drag erase. After that come the prism laser, the spotlight and a whiteboard diagram. The tool panel sits on the left."></p>
 
 Draw pens, arrows, shapes, text and numbers over whatever is on screen while you present or record. Scrolling still reaches the app underneath while you draw, so you can point with the laser and scroll a document at the same time. The interface comes in English and Korean and follows your Mac's language.
 
@@ -297,7 +297,7 @@ Sources/
 tools/
   sdk.sh                            picks the SDK that matches the compiler
   make-icon.sh, icon/main.swift     generate Resources/AppIcon.icns and logo.png
-  make-demo.sh, demo/main.swift     generate the demo videos build/demo-ko.mp4, demo-en.mp4 (needs ffmpeg)
+  make-demo.sh, demo/main.swift     generate the demo videos (build/demo-*.mp4) and README GIFs (docs/images/demo-*.gif), needs ffmpeg
 Resources/
   en.lproj, ko.lproj                tell macOS which languages the app supports
 ```

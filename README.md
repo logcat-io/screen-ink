@@ -8,7 +8,7 @@
 
 <p align="center"><b>한국어</b> · <a href="README.en.md">English</a></p>
 
-<p align="center"><img src="docs/images/hero.png" alt="앱 화면 위에 사각형·화살표·글자·번호·형광펜을 그리고, 프리즘 레이저로 별을 뿌리는 모습. 왼쪽에 도구 패널"></p>
+<p align="center"><img src="docs/images/demo-ko.gif" alt="27초 시연. 앱 창 위에 펜으로 동그라미와 화살표를 긋고, 형광펜·번호·둥근 사각형·화살표·글자를 얹고, 오른쪽 버튼으로 끌어 지운다. 이어서 프리즘 레이저, 스포트라이트, 화이트보드 그림을 보여 준다. 왼쪽에 도구 패널"></p>
 
 발표나 화면 녹화 중에 지금 보이는 화면 위에 펜, 화살표, 도형, 글자, 번호를 얹는다. 그리는 중에도 스크롤은 아래 앱으로 가서, 레이저로 가리키면서 문서를 내릴 수 있다. 화면 글자는 한국어와 영어를 지원하고 맥의 언어 설정을 따른다.
 
@@ -297,7 +297,7 @@ Sources/
 tools/
   sdk.sh                            컴파일러에 맞는 SDK 고르기
   make-icon.sh, icon/main.swift     Resources/AppIcon.icns, logo.png 생성
-  make-demo.sh, demo/main.swift     시연 영상 build/demo-ko.mp4, demo-en.mp4 생성 (ffmpeg 필요)
+  make-demo.sh, demo/main.swift     시연 영상(build/demo-*.mp4)과 README GIF(docs/images/demo-*.gif) 생성, ffmpeg 필요
 Resources/
   en.lproj, ko.lproj                macOS에 앱이 지원하는 언어를 알리는 폴더
 ```
