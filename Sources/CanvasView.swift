@@ -101,6 +101,34 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         window?.invalidateCursorRects(for: self)
     }
 
+    /// 레이저 획이 시작하는 색. 그라데이션이면 첫 색, "지금 색"이면 고른 색.
+    static var laserStartColor: NSColor {
+        let gradient = LaserGradient.find(Settings.shared.laserGradient)
+        return gradient.isSolid ? Settings.shared.color : gradient.color(at: 0, fallback: Settings.shared.color)
+    }
+
+    private static var laserCursorCache: (key: String, cursor: NSCursor)?
+
+    /// 레이저 도구의 커서: 십자 대신 레이저 색의 점. 흰 테두리와 옅은 어두운 테두리를 둘러 밝은 화면·어두운 화면 어디서나 보인다.
+    static func laserCursor(_ color: NSColor) -> NSCursor {
+        let key = color.hexString
+        if let cached = laserCursorCache, cached.key == key { return cached.cursor }
+        let size: CGFloat = 18
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+            let dot = rect.insetBy(dx: 4, dy: 4)
+            NSColor(white: 0, alpha: 0.35).setFill()
+            NSBezierPath(ovalIn: dot.insetBy(dx: -3, dy: -3)).fill()
+            NSColor.white.setFill()
+            NSBezierPath(ovalIn: dot.insetBy(dx: -2, dy: -2)).fill()
+            color.withAlphaComponent(1).setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            return true
+        }
+        let cursor = NSCursor(image: image, hotSpot: NSPoint(x: size / 2, y: size / 2))
+        laserCursorCache = (key, cursor)
+        return cursor
+    }
+
     override var isFlipped: Bool { false }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -110,6 +138,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         switch settings.tool {
         case .text: addCursorRect(bounds, cursor: .iBeam)
         case .hand: addCursorRect(bounds, cursor: .openHand)
+        case .laser: addCursorRect(bounds, cursor: CanvasView.laserCursor(CanvasView.laserStartColor))
         default: addCursorRect(bounds, cursor: .crosshair)
         }
     }

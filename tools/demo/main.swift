@@ -111,6 +111,7 @@ MainActor.assumeIsolated {
 
     // MARK: 장면 상태
     var cursor = CGPoint(x: 700, y: 200)
+    var laserDot: NSImage?
     var showCursor = false
     var showCanvas = false
     var panelAlpha: CGFloat = 0
@@ -132,7 +133,11 @@ MainActor.assumeIsolated {
     var frameIndex = 0
 
     func drawCursor(at c: CGPoint) {
-        // 그리기 중의 십자 커서(흰 테두리 + 검은 선)
+        // 레이저는 앱과 같은 점 커서(laserDot), 나머지는 십자 커서(흰 테두리 + 검은 선)
+        if let image = laserDot {
+            image.draw(in: CGRect(x: c.x - image.size.width / 2, y: c.y - image.size.height / 2, width: image.size.width, height: image.size.height))
+            return
+        }
         for (color, w) in [(NSColor.white, CGFloat(4)), (NSColor.black, CGFloat(1.6))] {
             let p = NSBezierPath()
             p.move(to: CGPoint(x: c.x - 10, y: c.y)); p.line(to: CGPoint(x: c.x + 10, y: c.y))
@@ -342,6 +347,7 @@ MainActor.assumeIsolated {
 
     // 7. 레이저
     s.tool = .laser; s.colorIndex = 0
+    laserDot = CanvasView.laserCursor(CanvasView.laserStartColor).image
     caption(key(.laser), L("레이저 · 가리키고 나면 사라져", "Laser · fades right after you point"))
     let tops = (0..<5).map { barTop($0) }
     drag(curve(CGPoint(x: 830, y: tops[0].y + 18), CGPoint(x: 900, y: tops[1].y + 70), CGPoint(x: 1000, y: tops[2].y + 60), CGPoint(x: 1170, y: tops[4].y + 30), n: 90), 1.0, approach: 0.45)
@@ -351,6 +357,7 @@ MainActor.assumeIsolated {
 
     // 8. 스포트라이트
     s.tool = .pen
+    laserDot = nil
     caption(key(.flashlight), L("스포트라이트 · 커서 둘레만 밝게", "Spotlight · light only around the cursor"))
     s.flashlight = true
     canvas.mouse = cursor; frame()

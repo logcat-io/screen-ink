@@ -108,7 +108,7 @@ You can rebind every key. These are the defaults.
 |---|---|---|
 | `P` | Pen | Freehand. With a tablet pen, pressure changes the width |
 | `M` | Highlighter | A wide translucent band (22 pt by default, 6–80 pt). It doesn't get darker where one stroke crosses itself. Hold `Shift` for a straight horizontal, vertical or 45° line, handy for underlining. Colors that are already translucent, like the highlighter palette, keep their own transparency |
-| `V` | Laser | Draws like a pen, then fades from the oldest part first |
+| `V` | Laser | Draws like a pen, then fades from the oldest part first. The cursor turns into a dot in the laser color instead of a crosshair |
 | `L` | Line | |
 | `A` | Arrow | |
 | `R` | Rectangle | Hold `Shift` for a square |
