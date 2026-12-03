@@ -104,7 +104,7 @@ enum ShortcutAction: String, CaseIterable {
     var title: String {
         switch self {
         case .toggleDrawing: return L("그리기 켜기/끄기", "Start/stop drawing")
-        case .toggleGhost: return L("그림 고정 (나가도 그림 남기기)", "Pin drawings (keep them after drawing)")
+        case .toggleGhost: return L("그림 고정 (그림 남기고 클릭 통과)", "Pin drawings (keep them, click through)")
         case .haloAnywhere: return L("커서 링 (그리기 꺼져 있어도)", "Cursor ring (even when not drawing)")
         case .pen: return L("펜", "Pen")
         case .highlighter: return L("형광펜 (Shift: 곧은 줄)", "Highlighter (Shift: straight)")

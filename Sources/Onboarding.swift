@@ -93,9 +93,9 @@ private struct OnboardingView: View {
                 feature("pin", title: L("그림 고정", "Pin drawings"), action: .toggleGhost,
                         detail: L("그림은 화면에 남기고 아래 앱을 그대로 써. ⌃(Control)를 누른 동안은 다시 그릴 수 있어.",
                                   "Keep drawings on screen and keep using the app below. Hold ⌃ (Control) to draw again."))
-                feature("cursorarrow.motionlines", title: L("그리면서 스크롤", "Scroll while drawing"), action: nil,
-                        detail: L("그리는 중에도 스크롤은 아래 앱으로 가. 오른쪽 버튼으로 끌면 어떤 도구에서든 지워.",
-                                  "Scrolling still reaches the app below. Drag with the right button to erase with any tool."))
+                feature("cursorarrow.motionlines", title: L("그리면서 아래 앱 쓰기", "Use the app below while drawing"), action: nil,
+                        detail: L("그리는 중에도 스크롤은 아래 앱으로 가고, ⌘를 누른 채 누르면 아래 앱이 눌려. 오른쪽 버튼으로 끌면 어떤 도구에서든 지워.",
+                                  "Scrolling still reaches the app below, and ⌘-click clicks it. Drag with the right button to erase with any tool."))
                 feature("circle.circle", title: L("커서 링", "Cursor ring"), action: .haloAnywhere,
                         detail: L("그리기를 꺼도 커서 둘레에 링이 따라와서 발표 화면에서 커서가 잘 보여.",
                                   "A ring follows the cursor, even when you're not drawing, so viewers can find it."))

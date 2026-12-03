@@ -18,7 +18,7 @@ Draw pens, arrows, shapes, text and numbers over whatever is on screen while you
 - **Laser**: a pen whose tail fades 0.25 s after you draw it. Ten gradients like aurora, champagne, rose gold, black & white and terminal green, adjustable transparency, neon glow, and falling stars, snow, glitter, code symbols or 0s and 1s
 - **Presenting**: spotlight (only the area around the cursor stays lit), cursor ring (a ring around the cursor, even with drawing off), whiteboard
 - **Pin drawings**: drawings stay on screen while clicks pass through to the app underneath. Hold `⌃` (Control) to draw again
-- **Scroll while drawing**: in drawing mode, scrolling still goes to the app underneath, so you can point with the laser while you scroll a document
+- **Use the app below while drawing**: in drawing mode, scrolling still goes to the app underneath, so you can point with the laser while you scroll a document. `⌘`-click clicks the app underneath
 - **Colors**: an 8-slot palette, per-slot transparency, 8 preset palettes
 - **Shortcuts**: you can rebind every action. Keys are stored by physical position, so they work under any input source
 - **Export**: copy only what you drew as a transparent PNG, or save it to `Pictures/ScreenInk`. After saving you can jump straight to the file in Finder
@@ -100,7 +100,7 @@ The top of the tool panel holds eight tools, two to a row: pen, highlighter, las
 
 Line, arrow, rectangle, rounded rectangle, circle and ellipse share the **Shapes** button (the one with a small triangle in its corner). Click it to switch to the shape you used last and open the shape picker next to the panel. Click another shape there to switch and close it, or pick a fill for rectangles and circles in the bottom row. The picker also closes when you start drawing.
 
-Below the tools sit Spotlight, Whiteboard and Pin. When the pin is blue, your drawings stay after you stop drawing. Then come the 8 colors, size −/+, undo/redo, and clear, settings and stop.
+Below the tools sit Spotlight, Whiteboard and Pin. Click the pin to stop drawing and keep your drawings on screen. Clicks go straight to the app below. Then come the 8 colors, size −/+, undo/redo, and clear, settings and stop.
 
 You can rebind every key. These are the defaults.
 
@@ -132,6 +132,7 @@ You can't rebind these.
 - Drag with `Shift` held to snap lines to 45° steps and keep rectangles and ellipses square or round.
 - Hold `⌥` while drawing a rectangle or circle to grow it from the point you pressed.
 - With the move tool you can grab a translucent or solid shape anywhere inside it.
+- `⌘`-click to click through the drawing layer to the app below. Use it to press one button and keep drawing. Clicks pass through only while you hold `⌘`, and holding a mouse button down never switches it mid-drag. The app you click comes to the front, and the drawing layer takes keys back when you draw again. The app also sees a `⌘`-click, so a browser link opens in a new tab.
 - Plain scrolling scrolls the app underneath. The drawing layer lets the mouse through while you scroll and takes drawing input again 0.35 s after you stop, so you can point with the laser while you scroll a document or move through slides. The first scroll step goes to the drawing layer to switch it over.
 - Scroll with `⌥` held to change the current tool's width (1–40, or 6–80 for the highlighter). With the eraser it changes the eraser size; with the spotlight on, the spotlight radius. The −/+ buttons in the tool panel work the same way.
 
@@ -166,13 +167,12 @@ The cursor ring and laser style keys show the new value next to the cursor for a
 
 ### When to use it
 
-Use it when you need to keep working in an app while you explain something. Say you're sharing your screen: you circle a button ("click this"), then actually click it, and the circle stays put. In plain drawing mode the transparent layer blocks clicks on the app underneath (scrolling still works), and leaving drawing mode hides your drawings. Pinning sits between the two.
+Use it when you need to keep working in an app while you explain something. Say you're sharing your screen: you circle a button ("click this"), then actually click it, and the circle stays put. In plain drawing mode the transparent layer covers the app underneath, so only a `⌘`-click reaches it, and leaving drawing mode hides your drawings. Pinning sits between the two.
 
 1. Press `⌃⌥D` to start drawing and circle the button.
-2. Click the pin in the tool panel or press `⌃⌥P` to pin your drawings.
-3. Press `Esc` to leave drawing mode. The circle stays and the app takes clicks as usual.
-4. To add more, hold `⌃` (Control) and drag.
-5. When you're done, press `⌃⌥P` again to unpin. Your drawings hide. To delete them, press `⌘⌫` in drawing mode.
+2. Click the pin in the tool panel or press `⌃⌥P` to pin your drawings. Drawing mode ends right away, the circle stays, and the app takes clicks as usual.
+3. To add more, hold `⌃` (Control) and drag.
+4. When you're done, press `⌃⌥P` again to unpin. Your drawings hide. To delete them, press `⌘⌫` in drawing mode.
 
 Drawings stick to a fixed spot on the screen. If you scroll the app underneath, they don't move with it.
 
@@ -183,7 +183,7 @@ While pinned, your drawings stay on screen after you leave drawing mode, and cli
 - Hold `⌃` (Control) and drag. The canvas takes input only while you hold the key. If you let go of the key mid-stroke, the stroke continues until you release the mouse button. Drag with the right button to erase.
 - Press `⌃⌥D` to enter drawing mode, draw, then press `Esc`. Your drawings are still pinned, so they stay.
 
-When you pin, a short version of these instructions appears next to the cursor for 3 seconds. If you leave drawing mode while pinned, a note explains why your drawings stay and which key unpins them. Pinning survives a relaunch, so if drawings won't go away, check the menu bar icon for a dot.
+Pinning from drawing mode ends drawing mode, so your drawings stay and clicks go straight to the app below. When you pin, a short version of these instructions appears next to the cursor for 3 seconds. If you leave drawing mode while pinned, a note explains why your drawings stay and which key unpins them. Pinning survives a relaunch, so if drawings won't go away, check the menu bar icon for a dot.
 
 ## Cursor ring
 

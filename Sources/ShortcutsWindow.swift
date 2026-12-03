@@ -141,8 +141,8 @@ final class ShortcutsWindowController: NSWindowController, NSWindowDelegate {
         }
 
         let fixed = NSTextField(wrappingLabelWithString:
-            L("바꿀 수 없는 조작: ⌥ 누른 채 펜 떼기(화살촉) · 오른쪽 버튼 드래그(지우기) · Shift 드래그(각도·비율 고정) · ⌥ 드래그(가운데서 키우기) · ⌥+스크롤(굵기) · 그림 고정 중 ⌃(그리기)",
-              "Fixed gestures: release with ⌥ (arrowhead) · right-drag (erase) · Shift-drag (snap angle/ratio) · ⌥-drag (from center) · ⌥+scroll (size) · ⌃ while pinned (draw)"))
+            L("바꿀 수 없는 조작: ⌥ 누른 채 펜 떼기(화살촉) · 오른쪽 버튼 드래그(지우기) · Shift 드래그(각도·비율 고정) · ⌥ 드래그(가운데서 키우기) · ⌥+스크롤(굵기) · ⌘ 누른 채 클릭(아래 앱 누르기) · 그림 고정 중 ⌃(그리기)",
+              "Fixed gestures: release with ⌥ (arrowhead) · right-drag (erase) · Shift-drag (snap angle/ratio) · ⌥-drag (from center) · ⌥+scroll (size) · ⌘-click (click the app below) · ⌃ while pinned (draw)"))
         fixed.textColor = .secondaryLabelColor
         fixed.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         fixed.preferredMaxLayoutWidth = 370

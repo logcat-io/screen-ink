@@ -241,7 +241,7 @@ final class ToolPanelView: NSView {
                    L("흰 바탕을 깔고 그 위에 그려", "Draw on a white sheet"), .whiteboard, size: 13,
                    selected: { s.whiteboard }) { s.whiteboard.toggle() },
             button({ s.ghost ? "pin.fill" : "pin" }, L("그림 고정", "Pin drawings"),
-                   L("켜 두면 그리기를 끝내도 그림이 남아 · 그동안 클릭은 아래 앱으로", "Drawings stay after you stop drawing · clicks go to the app below"),
+                   L("그림은 띄워 두고 클릭은 아래 앱으로 · ⌃ 누른 채 그리기", "Keep drawings up and click the app below · hold ⌃ to draw"),
                    .toggleGhost, size: 13, selected: { s.ghost }) { [weak self] in self?.controller?.toggleGhost() },
         ])
         divider()
