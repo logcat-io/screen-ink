@@ -14,8 +14,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     /// 그림 고정 중 ⌃를 누르고 있는 동안만 true. 그동안 클릭 통과를 끄고 그림을 받는다.
     /// ⌃는 어떤 키보드든 macOS에 보낸다(외장 키보드는 fn을 안 보내는 경우가 많다).
     private var fnDrawing = false
-    /// 그리기 모드에서 ⌘를 누르고 있는 동안 true. 그동안 클릭은 아래 앱으로 간다.
-    private var commandPassing = false
+    /// 그리기 모드에서 ⌃를 누르고 있는 동안 true. 그동안 클릭은 아래 앱으로 간다(그림 고정 중 ⌃가 그리기인 것과 반대).
+    private var controlPassing = false
     /// 지금 눌린 수정 키와 마우스 버튼. 테스트에서 ⌃를 흉내 내려고 바꿔 끼울 수 있게 해 둔다.
     var currentModifiers: () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
     var currentMouseButtons: () -> Int = { NSEvent.pressedMouseButtons }
@@ -126,7 +126,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp = front }
         drawing = true
         fnDrawing = false
-        commandPassing = false
+        controlPassing = false
         updateVisibility()
         NSApp.activate(ignoringOtherApps: true)
         if let window = overlayUnderMouse() ?? overlays.first {
@@ -188,7 +188,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         let show = showsDrawings || settings.halo
         let interactive = drawing || fnDrawing
         for window in overlays {
-            window.ignoresMouseEvents = !interactive || scrollPassing || commandPassing
+            window.ignoresMouseEvents = !interactive || scrollPassing || controlPassing
             window.canvas.drawingActive = interactive
             window.canvas.showsDrawings = showsDrawings
             if show {
@@ -241,10 +241,10 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
             window.canvas.mouse = NSMouseInRect(location, window.frame, false) ? window.convertPoint(fromScreen: location) : nil
             window.canvas.advanceFading()
         }
-        // 그리기 모드에서 ⌘를 누른 동안은 클릭 통과. 버튼을 누른 채로는 바꾸지 않아서 긋던 획이나 아래 앱의 드래그가 끊기지 않는다.
-        let command = drawing && currentModifiers().contains(.command)
-        if command != commandPassing, currentMouseButtons() == 0 {
-            commandPassing = command
+        // 그리기 모드에서 ⌃를 누른 동안은 클릭 통과. 버튼을 누른 채로는 바꾸지 않아서 긋던 획이나 아래 앱의 드래그가 끊기지 않는다.
+        let control = drawing && currentModifiers().contains(.control)
+        if control != controlPassing, currentMouseButtons() == 0 {
+            controlPassing = control
             updateVisibility()
         }
         guard !drawing, settings.ghost else {
