@@ -172,7 +172,9 @@ Use it when you need to keep working in an app while you explain something. Say 
 1. Press `⌃⌥D` to start drawing and circle the button.
 2. Click the pin in the tool panel or press `⌃⌥P` to pin your drawings. Drawing mode ends right away, the circle stays, and the app takes clicks as usual.
 3. To add more, hold `⌃` (Control) and drag.
-4. When you're done, press `⌃⌥P` again to unpin. Your drawings hide. To delete them, press `⌘⌫` in drawing mode.
+4. When you're done, press `⌃⌥P` again to unpin. If you pinned while drawing, you're back in drawing mode; otherwise your drawings hide. To delete them, press `⌘⌫` in drawing mode.
+
+If you press Esc after drawing with `⌃` while pinned, ScreenInk unpins and hides your drawings.
 
 Drawings stick to a fixed spot on the screen. If you scroll the app underneath, they don't move with it.
 

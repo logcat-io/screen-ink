@@ -16,6 +16,8 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
     private var fnDrawing = false
     /// 그리기 모드에서 ⌃를 누르고 있는 동안 true. 그동안 클릭은 아래 앱으로 간다(그림 고정 중 ⌃가 그리기인 것과 반대).
     private var controlPassing = false
+    /// 그리는 중에 고정을 켜서 그리기가 끝났으면 true. 고정을 풀면 그리기 모드로 돌아간다.
+    private var resumeDrawingOnUnpin = false
     /// 지금 눌린 수정 키와 마우스 버튼. 테스트에서 ⌃를 흉내 내려고 바꿔 끼울 수 있게 해 둔다.
     var currentModifiers: () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
     var currentMouseButtons: () -> Int = { NSEvent.pressedMouseButtons }
@@ -127,6 +129,7 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         drawing = true
         fnDrawing = false
         controlPassing = false
+        resumeDrawingOnUnpin = false
         updateVisibility()
         NSApp.activate(ignoringOtherApps: true)
         if let window = overlayUnderMouse() ?? overlays.first {
@@ -135,7 +138,14 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
         }
     }
 
-    func exitDrawing() { exitDrawing(restoreFocus: true) }
+    /// Esc와 도구 패널의 종료 버튼. 그림 고정 중 ⌃로 그리다가 누르면 고정을 풀고 그림을 숨긴다.
+    func exitDrawing() {
+        if drawing { exitDrawing(restoreFocus: true); return }
+        guard settings.ghost else { return }
+        resumeDrawingOnUnpin = false
+        settings.ghost = false
+        updateVisibility()
+    }
 
     private func exitDrawing(restoreFocus: Bool) {
         guard drawing else { return }
@@ -155,8 +165,15 @@ final class AppController: NSObject, NSApplicationDelegate, CanvasHost {
 
     @objc func toggleGhost() {
         settings.ghost.toggle()
-        // 고정은 "그림은 띄워 두고 화면을 쓴다"는 뜻이다. 그리는 중에 켜면 그리기를 끝내서 클릭이 바로 아래 앱으로 가게 한다.
-        if settings.ghost, drawing { exitDrawing() }
+        // 고정은 "그림은 띄워 두고 화면을 쓴다"는 뜻이다. 그리는 중에 켜면 그리기를 끝내서 클릭이 바로 아래 앱으로 가게 하고,
+        // 고정을 풀면 그리던 상태로 돌려놓는다.
+        if settings.ghost, drawing {
+            exitDrawing()
+            resumeDrawingOnUnpin = true
+        } else if !settings.ghost, resumeDrawingOnUnpin {
+            resumeDrawingOnUnpin = false
+            startDrawing()
+        }
         updateVisibility()
         // 그림 고정 중에는 클릭이 아래 앱으로 가서, 켜자마자 "왜 안 그려지지" 하기 쉽다. 쓰는 법을 잠깐 띄운다.
         let canvas = overlayUnderMouse()?.canvas
